@@ -248,10 +248,10 @@ No dates are set yet; each phase ends only when its gate is met.
 
 **First steps (Foundation)**
 
-- [ ] Set up the project: TypeScript, Vite, Phaser 4, Vitest, Biome, and a `CLAUDE.md` with the architecture rules
-- [ ] Write the move data format and port the demo's four strikes, block and remedy into it
-- [ ] Build the fixed-step combat simulation with no Phaser imports, plus unit tests
-- [ ] Port the stick peasant and the crowd rule; run the playthrough bot in GitHub Actions
+- [x] Set up the project: TypeScript, Vite, Phaser 4, Vitest, Biome, and a `CLAUDE.md` with the architecture rules; GitHub Actions runs lint, type check, tests and build
+- [x] Write the move data format and port the demo's four strikes, block and remedy into it (`src/data/moves.ts`)
+- [x] Build the fixed-step combat simulation with no Phaser imports, plus unit tests (`src/sim/`, `tests/`)
+- [ ] Port the stick peasant's AI (approach, hold back, attack) and the crowd rule; write the playthrough bot and run it in GitHub Actions. For now a peasant only swings when the player stands in reach.
 - [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity at 320×180 with 64 px figures
 - [ ] Deepen the ground band and fix crowding for 64 px figures (smaller waves or waiting spots on screen)
 - [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game

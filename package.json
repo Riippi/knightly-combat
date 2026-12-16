@@ -1,0 +1,30 @@
+{
+  "name": "knightly-conduct",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A satirical retro beat 'em up built on Fiore de'i Liberi's Flower of Battle",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "check": "biome check .",
+    "fix": "biome check --write .",
+    "verify": "npm run check && npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

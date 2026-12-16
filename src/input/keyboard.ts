@@ -1,0 +1,50 @@
+import type { Scene } from 'phaser';
+import type { ActionLatch, Button } from './actionLatch';
+
+/** Keyboard layout from the demo: arrows or WASD, J/Z cut, K/X thrust, L/C guard. */
+const KEYS: Readonly<Record<string, Button>> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  KeyJ: 'cut',
+  KeyZ: 'cut',
+  KeyK: 'thrust',
+  KeyX: 'thrust',
+  KeyL: 'guard',
+  KeyC: 'guard',
+};
+
+export interface KeyboardHooks {
+  onPause?: () => void;
+}
+
+/** Feeds browser key events into the latch. Uses `code`, so the layout works on any keyboard language. */
+export function bindKeyboard(scene: Scene, latch: ActionLatch, hooks: KeyboardHooks = {}): void {
+  const down = (e: KeyboardEvent) => {
+    const b = KEYS[e.code];
+    if (b) {
+      e.preventDefault();
+      if (!e.repeat) latch.press(b);
+    } else if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+      hooks.onPause?.();
+    }
+  };
+  const up = (e: KeyboardEvent) => {
+    const b = KEYS[e.code];
+    if (b) latch.release(b);
+  };
+  const blur = () => latch.releaseAll();
+  window.addEventListener('keydown', down);
+  window.addEventListener('keyup', up);
+  window.addEventListener('blur', blur);
+  scene.events.once('shutdown', () => {
+    window.removeEventListener('keydown', down);
+    window.removeEventListener('keyup', up);
+    window.removeEventListener('blur', blur);
+  });
+}

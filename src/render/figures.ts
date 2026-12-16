@@ -1,0 +1,224 @@
+import type { Fighter } from '../sim/types';
+import { type Gfx, GOLD, INK, rect, thick } from './draw';
+import { type WeaponPose, weaponPose } from './pose';
+
+/**
+ * Placeholder figures, 64 px tall, built from flat parts and wrapped in a 1 px
+ * ink line. They stand in until the pixel-art sprite sheets exist; the
+ * proportions follow docs/handoff.md (small head, long legs, short doublet).
+ */
+
+interface Look {
+  skin: number;
+  body: number;
+  legBack: number;
+  legFront: number;
+  shoes: number;
+  head: number;
+  weapon: 'sword' | 'stick' | null;
+  garter: boolean;
+  tunic: boolean;
+}
+
+const LOOKS: Record<Fighter['kind'], Look> = {
+  scholar: {
+    skin: 0xefc8a0,
+    body: 0x5f7fa8,
+    legBack: 0xe2d6b8,
+    legFront: 0xa8383a,
+    shoes: INK,
+    head: 0x6a4020,
+    weapon: 'sword',
+    garter: true,
+    tunic: false,
+  },
+  stick: {
+    skin: 0xd8a878,
+    body: 0xa0804e,
+    legBack: 0x8a6a48,
+    legFront: 0x8a6a48,
+    shoes: 0x4a3420,
+    head: 0x6e5a3a,
+    weapon: 'stick',
+    garter: false,
+    tunic: true,
+  },
+  pell: {
+    skin: 0x8a6a46,
+    body: 0x8a6a46,
+    legBack: 0x8a6a46,
+    legFront: 0x8a6a46,
+    shoes: 0x6a4e30,
+    head: 0x8a6a46,
+    weapon: null,
+    garter: false,
+    tunic: false,
+  },
+};
+
+type Part =
+  | { k: 'r'; x: number; y: number; w: number; h: number; c: number }
+  | { k: 'l'; x0: number; y0: number; x1: number; y1: number; w: number; c: number };
+
+const ARM = 12;
+const FLASH = 0xfffaf0;
+
+function handAt(p: WeaponPose, sx: number, sy: number, face: number): [number, number] {
+  const aa = ((p.angle * 0.45 + 35) * Math.PI) / 180;
+  return [sx + face * (Math.cos(aa) * ARM + p.ext), sy + Math.sin(aa) * ARM];
+}
+
+function weaponParts(parts: Part[], look: Look, hx: number, hy: number, p: WeaponPose, face: number): void {
+  const a = (p.angle * Math.PI) / 180;
+  const ux = face * Math.cos(a);
+  const uy = Math.sin(a);
+  if (look.weapon === 'sword') {
+    parts.push({
+      k: 'l',
+      x0: hx - ux * 9,
+      y0: hy - uy * 9,
+      x1: hx + ux * 2,
+      y1: hy + uy * 2,
+      w: 2,
+      c: 0x5a3a1a,
+    });
+    parts.push({
+      k: 'l',
+      x0: hx + ux * 3 - uy * 5,
+      y0: hy + uy * 3 + ux * 5,
+      x1: hx + ux * 3 + uy * 5,
+      y1: hy + uy * 3 - ux * 5,
+      w: 2,
+      c: 0xa8b0b8,
+    });
+    parts.push({
+      k: 'l',
+      x0: hx + ux * 4,
+      y0: hy + uy * 4,
+      x1: hx + ux * 42,
+      y1: hy + uy * 42,
+      w: 2,
+      c: 0xd8dee6,
+    });
+  } else if (look.weapon === 'stick') {
+    parts.push({
+      k: 'l',
+      x0: hx - ux * 7,
+      y0: hy - uy * 7,
+      x1: hx + ux * 32,
+      y1: hy + uy * 32,
+      w: 2,
+      c: 0x7a5230,
+    });
+  }
+}
+
+/** Swing trails: the blade's line on the last three ticks. */
+export function drawTrails(g: Gfx, f: Fighter, tick: number): void {
+  const look = LOOKS[f.kind];
+  if (!look.weapon || !weaponPose(f, tick).trail) return;
+  const len = look.weapon === 'sword' ? 42 : 32;
+  const fx = Math.round(f.x);
+  const fy = Math.round(f.y - f.z);
+  for (let k = 1; k <= 3; k++) {
+    const q = weaponPose(f, tick, k);
+    const [hx, hy] = handAt(q, fx + f.face, fy - 48, f.face);
+    const a = (q.angle * Math.PI) / 180;
+    const ux = f.face * Math.cos(a);
+    const uy = Math.sin(a);
+    thick(g, hx + ux * 17, hy + uy * 17, hx + ux * len, hy + uy * len, 2, INK, 0.45 - k * 0.1);
+  }
+}
+
+export function drawShadow(g: Gfx, f: Fighter): void {
+  const w = f.state === 'down' && f.z === 0 ? 54 : 26;
+  const ww = Math.max(6, Math.round(w * Math.max(0.4, 1 - f.z / 100)));
+  const x0 = Math.round(f.x - ww / 2);
+  const y0 = Math.round(f.y);
+  g.fillStyle(INK, 0.55);
+  for (let i = 0; i < ww; i++) {
+    if (i % 2 === 0) g.fillRect(x0 + i, y0 - 1, 1, 1);
+    else if (i < ww - 1) g.fillRect(x0 + i, y0, 1, 1);
+  }
+}
+
+export function drawFighter(g: Gfx, f: Fighter, tick: number): void {
+  // the player blinks while invulnerable after a hit
+  if (f.kind === 'scholar' && f.invulnTicks > 0 && f.state !== 'hurt' && (f.invulnTicks >> 2) % 2) return;
+  const look = LOOKS[f.kind];
+  const fx = Math.round(f.x);
+  const fy = Math.round(f.y - f.z);
+  const face = f.face;
+  const parts: Part[] = [];
+  // a facing-aware rectangle: dx counts forward from the centre column
+  const R = (dx: number, y: number, w: number, h: number, c: number) =>
+    parts.push({ k: 'r', x: face > 0 ? fx + dx : fx - dx - w + 1, y, w, h, c });
+
+  if (f.kind === 'pell') {
+    R(-4, fy - 56, 9, 54, look.body);
+    R(-8, fy - 4, 17, 4, look.shoes);
+  } else if (f.state === 'down' && f.z === 0) {
+    R(2, fy - 6, 25, 5, look.legFront);
+    R(-16, fy - 11, look.tunic ? 28 : 19, 10, look.body);
+    R(-25, fy - 10, 9, 9, look.skin);
+    R(-28, fy - 11, 4, 11, look.head);
+  } else {
+    const pose = weaponPose(f, tick);
+    const walking = f.state === 'walk';
+    const phase = walking ? Math.floor(f.walkTicks / 7) % 4 : -1;
+    const stride: [number, number] =
+      phase < 0
+        ? [6, -6]
+        : ([
+            [8, -8],
+            [2, -2],
+            [-8, 8],
+            [-2, 2],
+          ][phase] as [number, number]);
+    const bob = phase === 1 || phase === 3 ? -2 : 0;
+    const hipY = fy - 30 + bob;
+    const ty = fy - 52 + bob;
+    const hy = ty - 11;
+    const leg = (hip: number, foot: number, c: number) => {
+      parts.push({ k: 'l', x0: fx + face * hip, y0: hipY, x1: fx + face * foot, y1: fy - 4, w: 4, c });
+      R(foot - 2, fy - 3, 7, 3, look.shoes);
+    };
+    leg(-2, stride[1], look.legBack);
+    leg(1, stride[0], look.legFront);
+    if (look.garter) {
+      const k = 0.55;
+      parts.push({
+        k: 'r',
+        x: Math.round(fx + face * (1 + (stride[0] - 1) * k)) - 1,
+        y: Math.round(hipY + (fy - 4 - hipY) * k),
+        w: 4,
+        h: 2,
+        c: GOLD,
+      });
+    }
+    if (look.tunic) R(-6, ty, 13, 28, look.body);
+    else R(-5, ty, 11, 22, look.body);
+    R(-1, ty - 2, 3, 2, look.skin);
+    R(-3, hy, 7, 9, look.skin);
+    R(2, hy + 3, 1, 1, INK);
+    R(-4, hy - 1, 8, 3, look.head);
+    const sx = fx + face;
+    const sy = ty + 4;
+    const [hx, hy2] = handAt(pose, sx, sy, face);
+    parts.push({ k: 'l', x0: sx, y0: sy, x1: hx, y1: hy2, w: 3, c: look.body });
+    weaponParts(parts, look, hx, hy2, pose, face);
+    parts.push({ k: 'r', x: Math.round(hx) - 1, y: Math.round(hy2) - 1, w: 3, h: 3, c: look.skin });
+  }
+
+  // ink line first, one pixel wider on every side, then the flat colour on top
+  for (const p of parts) {
+    if (p.k === 'r') rect(g, p.x - 1, p.y - 1, p.w + 2, p.h + 2, INK);
+    else thick(g, p.x0, p.y0, p.x1, p.y1, p.w + 2, INK);
+  }
+  const flash = f.flashTicks > 0;
+  for (const p of parts) {
+    const c = flash ? FLASH : p.c;
+    if (p.k === 'r') rect(g, p.x, p.y, p.w, p.h, c);
+    else thick(g, p.x0, p.y0, p.x1, p.y1, p.w, c);
+  }
+}

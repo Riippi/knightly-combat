@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { HITSTOP, PLAYER } from '../src/data/fighters';
+import { MOVES } from '../src/data/moves';
+import { startAttack } from '../src/sim/combat';
+import { addFighter, createWorld, getPlayer } from '../src/sim/world';
+import { ofType, run, tick } from './helpers';
+
+/** The scholar alone with a pell `distance` px in front of him. */
+function yard(distance: number) {
+  const world = createWorld();
+  const player = addFighter(world, 'scholar', 100, 140, 1);
+  const pell = addFighter(world, 'pell', 100 + distance, 140, -1);
+  return { world, player, pell };
+}
+
+/** The scholar facing a stick peasant 40 px to his left, both in the same lane. */
+function lesson() {
+  const world = createWorld();
+  const player = addFighter(world, 'scholar', 140, 140, -1);
+  const villano = addFighter(world, 'stick', 100, 140, 1);
+  return { world, player, villano };
+}
+
+describe("the player's strikes", () => {
+  it('lands a fendente only once its wind-up is over', () => {
+    const { world } = yard(60);
+    tick(world, { cut: true }); // the fendente starts
+    // the blade is active from its 10th tick
+    expect(ofType(run(world, MOVES.fendente.windup), 'hit')).toHaveLength(0);
+    expect(ofType(tick(world), 'hit')).toHaveLength(1);
+  });
+
+  it('chains fendente, sottano and mezzano on repeated cuts', () => {
+    const { world } = yard(300);
+    const strikes: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      for (const e of ofType(tick(world, { cut: i % 8 === 0 }), 'strike')) strikes.push(e.move);
+    }
+    expect(strikes.slice(0, 3)).toEqual(['fendente', 'sottano', 'mezzano']);
+  });
+
+  it('forgets a cut pressed more than ten ticks before the chain point', () => {
+    const { world } = yard(300);
+    tick(world, { cut: true });
+    tick(world, { cut: true }); // too early: the fendente's chain point is 13 ticks away
+    const strikes = ofType(run(world, 30), 'strike');
+    expect(strikes).toHaveLength(0);
+  });
+
+  it('chains on a cut pressed during recovery, and returns to guard when none comes', () => {
+    const chained = yard(300);
+    tick(chained.world, { cut: true });
+    run(chained.world, MOVES.fendente.windup + MOVES.fendente.active + 4); // into recovery
+    const [strike] = ofType(tick(chained.world, { cut: true }), 'strike');
+    expect(strike?.move).toBe('sottano');
+
+    const alone = yard(300);
+    tick(alone.world, { cut: true });
+    run(alone.world, MOVES.fendente.windup + MOVES.fendente.active + MOVES.fendente.recovery);
+    expect(getPlayer(alone.world).state).toBe('idle');
+  });
+
+  it('reaches a pell with the punta that a fendente cannot', () => {
+    const far = 90;
+    const cut = yard(far);
+    tick(cut.world, { cut: true });
+    expect(ofType(run(cut.world, 40), 'hit')).toHaveLength(0);
+
+    const thrust = yard(far);
+    tick(thrust.world, { thrust: true });
+    expect(ofType(run(thrust.world, 40), 'hit')).toHaveLength(1);
+  });
+
+  it('freezes the whole simulation during hitstop', () => {
+    const { world, player } = yard(60);
+    tick(world, { cut: true });
+    run(world, MOVES.fendente.windup + 1);
+    expect(world.hitstop).toBe(HITSTOP.light);
+    const t = player.t;
+    run(world, HITSTOP.light);
+    expect(player.t).toBe(t);
+    tick(world);
+    expect(player.t).toBe(t + 1);
+  });
+});
+
+describe('guard and remedy', () => {
+  const landsOn = MOVES.colpoDiVillano.windup + 1; // the tick the peasant's blow first lands
+
+  it('blocks a blow from the front while the guard is held', () => {
+    const { world, player, villano } = lesson();
+    tick(world, { guardHeld: true });
+    startAttack(world, villano, 'colpoDiVillano');
+    const events = run(world, 40, { guardHeld: true });
+    expect(ofType(events, 'block')).toHaveLength(1);
+    expect(ofType(events, 'remedy')).toHaveLength(0);
+    expect(player.hp).toBe(12);
+  });
+
+  it('remedies a blow when the guard is tapped just before it lands', () => {
+    const { world, player, villano } = lesson();
+    startAttack(world, villano, 'colpoDiVillano');
+    run(world, landsOn - 6);
+    const events = [
+      ...tick(world, { guardPressed: true, guardHeld: true }),
+      ...run(world, 20, { guardHeld: true }),
+    ];
+    expect(ofType(events, 'remedy')).toHaveLength(1);
+    expect(villano.state).toBe('stun');
+    expect(villano.stateTicks).toBe(MOVES.colpoDiVillano.remedyStun);
+    expect(player.openingTicks).toBeGreaterThan(0);
+    expect(player.hp).toBe(12);
+  });
+
+  it('only blocks when the guard was tapped too early', () => {
+    const { world, villano } = lesson();
+    startAttack(world, villano, 'colpoDiVillano');
+    run(world, landsOn - PLAYER.remedyWindow - 6);
+    const events = [
+      ...tick(world, { guardPressed: true, guardHeld: true }),
+      ...run(world, 30, { guardHeld: true }),
+    ];
+    expect(ofType(events, 'remedy')).toHaveLength(0);
+    expect(ofType(events, 'block')).toHaveLength(1);
+  });
+
+  it('doubles the strike that follows a remedy', () => {
+    const { world, villano } = lesson();
+    startAttack(world, villano, 'colpoDiVillano');
+    run(world, landsOn - 6);
+    tick(world, { guardPressed: true, guardHeld: true });
+    run(world, 20, { guardHeld: true });
+    tick(world); // release the guard
+    const events = [...tick(world, { cut: true }), ...run(world, 30)];
+    const [strike] = ofType(events, 'strike');
+    const [hit] = ofType(events, 'hit');
+    expect(strike?.doubled).toBe(true);
+    expect(hit?.damage).toBe(MOVES.fendente.damage * PLAYER.openingDamage);
+    expect(villano.state).toBe('down');
+  });
+
+  it('does not guard against a blow from behind', () => {
+    const { world, player, villano } = lesson();
+    player.face = 1; // turned away from the peasant
+    tick(world, { guardHeld: true });
+    startAttack(world, villano, 'colpoDiVillano');
+    const events = run(world, 40, { guardHeld: true });
+    expect(ofType(events, 'block')).toHaveLength(0);
+    expect(player.hp).toBe(12 - MOVES.colpoDiVillano.damage);
+  });
+});
+
+describe('peasants', () => {
+  it('fall when their health runs out', () => {
+    const { world, player, villano } = lesson();
+    villano.cooldown = 999; // keep him from swinging during the test
+    for (let i = 0; i < 200 && villano.state !== 'down'; i++) tick(world, { cut: i % 8 === 0, moveX: -1 });
+    expect(villano.state).toBe('down');
+    expect(player.hp).toBe(12);
+  });
+});
