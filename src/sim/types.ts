@@ -1,7 +1,7 @@
 import type { FighterKind, Team } from '../data/fighters';
 import type { MoveDef, MoveId } from '../data/moves';
 
-export type FighterState = 'idle' | 'walk' | 'guard' | 'attack' | 'hurt' | 'stun' | 'down';
+export type FighterState = 'idle' | 'walk' | 'guard' | 'attack' | 'throw' | 'hurt' | 'stun' | 'down';
 export type Facing = 1 | -1;
 
 export interface Attack {
@@ -46,6 +46,43 @@ export interface Fighter {
   laneOffset: number;
   /** AI: how much farther than the others this one waits while not engaged. */
   holdBack: number;
+  /** Master: ticks before he may take guard again. */
+  guardCooldown: number;
+  /** Master: take guard as soon as he is free to (after a blow lands on him). */
+  guardNext: boolean;
+  /** Master: the distance from the player he is keeping for now. */
+  wantDistance: number;
+}
+
+/** A thrown rock in flight. */
+export interface Projectile {
+  readonly id: number;
+  /** The thrower, for events; he may be gone by the time it lands. */
+  readonly owner: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** Blocked: it bounces back and can hurt no one. */
+  harmless: boolean;
+}
+
+/** How far the village has got through its waves. */
+export interface WaveRun {
+  /** Index into WAVES. */
+  index: number;
+  /** Fighters of this wave still to walk in. */
+  queue: FighterKind[];
+  /** Ticks until the next one walks in. */
+  spawnTicks: number;
+  /** Ticks since the wave's last foe fell. */
+  clearTicks: number;
+  /** Counts spawns, so they alternate left and right across waves. */
+  spawns: number;
+  /** All waves cleared. */
+  won: boolean;
 }
 
 /** One tick of player intent, already mapped from keyboard or gamepad. */
@@ -77,7 +114,15 @@ export type SimEvent =
   | { type: 'block'; attacker: number; defender: number }
   | { type: 'remedy'; attacker: number; defender: number; move: MoveId }
   | { type: 'down'; fighter: number }
-  | { type: 'land'; fighter: number; hard: boolean };
+  | { type: 'land'; fighter: number; hard: boolean }
+  /** A blow struck into the master's guard: he beats it aside and the attacker is stunned. */
+  | { type: 'beaten'; attacker: number; defender: number }
+  | { type: 'throw'; fighter: number }
+  | { type: 'rockLanded'; x: number; y: number }
+  | { type: 'spawn'; fighter: number }
+  /** A wave begins: show its banner. */
+  | { type: 'wave'; index: number }
+  | { type: 'victory' };
 
 export interface World {
   tick: number;
@@ -89,4 +134,7 @@ export interface World {
   nextId: number;
   /** Seeded random state: the same seed and inputs always play out the same. */
   rng: number;
+  projectiles: Projectile[];
+  /** The village's waves, once started; null in a fight set up by hand (tests). */
+  waves: WaveRun | null;
 }

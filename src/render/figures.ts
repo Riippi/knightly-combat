@@ -17,10 +17,16 @@ interface Look {
   legFront: number;
   shoes: number;
   head: number;
-  weapon: 'sword' | 'stick' | null;
+  weapon: 'sword' | 'stick' | 'fork' | 'rock' | null;
   garter: boolean;
   tunic: boolean;
+  /** What sits on the head, drawn in the `head` colour: hair or cap, a wide straw hat, a hood. */
+  hat: 'hair' | 'straw' | 'hood';
+  crown: boolean;
+  beard: boolean;
 }
+
+const plain = { hat: 'hair', crown: false, beard: false } as const;
 
 const LOOKS: Record<Fighter['kind'], Look> = {
   scholar: {
@@ -33,6 +39,7 @@ const LOOKS: Record<Fighter['kind'], Look> = {
     weapon: 'sword',
     garter: true,
     tunic: false,
+    ...plain,
   },
   stick: {
     skin: 0xd8a878,
@@ -44,6 +51,47 @@ const LOOKS: Record<Fighter['kind'], Look> = {
     weapon: 'stick',
     garter: false,
     tunic: true,
+    ...plain,
+  },
+  fork: {
+    skin: 0xd0a070,
+    body: 0x8a6a7a,
+    legBack: 0x6e5a46,
+    legFront: 0x6e5a46,
+    shoes: 0x3a2a1a,
+    head: 0x5e4a56,
+    weapon: 'fork',
+    garter: false,
+    tunic: true,
+    ...plain,
+    hat: 'hood',
+  },
+  rock: {
+    skin: 0xe0b080,
+    body: 0x7e8a5a,
+    legBack: 0x8a7458,
+    legFront: 0x8a7458,
+    shoes: 0x4a3420,
+    head: 0xc8a850,
+    weapon: 'rock',
+    garter: false,
+    tunic: true,
+    ...plain,
+    hat: 'straw',
+  },
+  gabella: {
+    skin: 0xe8c098,
+    body: 0x8e2a2a,
+    legBack: 0x3a3038,
+    legFront: 0xc8a040,
+    shoes: INK,
+    head: 0x2a1c10,
+    weapon: 'sword',
+    garter: true,
+    tunic: false,
+    hat: 'hair',
+    crown: true,
+    beard: true,
   },
   pell: {
     skin: 0x8a6a46,
@@ -55,6 +103,7 @@ const LOOKS: Record<Fighter['kind'], Look> = {
     weapon: null,
     garter: false,
     tunic: false,
+    ...plain,
   },
 };
 
@@ -102,6 +151,36 @@ function weaponParts(parts: Part[], look: Look, hx: number, hy: number, p: Weapo
       w: 2,
       c: 0xd8dee6,
     });
+  } else if (look.weapon === 'fork') {
+    // a long ash shaft and three iron tines
+    parts.push({
+      k: 'l',
+      x0: hx - ux * 16,
+      y0: hy - uy * 16,
+      x1: hx + ux * 34,
+      y1: hy + uy * 34,
+      w: 2,
+      c: 0x8a6a3a,
+    });
+    const bx = hx + ux * 34;
+    const by = hy + uy * 34;
+    parts.push({
+      k: 'l',
+      x0: bx - uy * 4,
+      y0: by + ux * 4,
+      x1: bx + uy * 4,
+      y1: by - ux * 4,
+      w: 1,
+      c: 0x6a6a6a,
+    });
+    for (const o of [-4, 0, 4]) {
+      const tx = bx + uy * o;
+      const ty = by - ux * o;
+      parts.push({ k: 'l', x0: tx, y0: ty, x1: tx + ux * 7, y1: ty + uy * 7, w: 1, c: 0x6a6a6a });
+    }
+  } else if (look.weapon === 'rock') {
+    if (p.holding)
+      parts.push({ k: 'r', x: Math.round(hx) - 3, y: Math.round(hy) - 5, w: 6, h: 5, c: 0x9a9690 });
   } else if (look.weapon === 'stick') {
     parts.push({
       k: 'l',
@@ -119,7 +198,7 @@ function weaponParts(parts: Part[], look: Look, hx: number, hy: number, p: Weapo
 export function drawTrails(g: Gfx, f: Fighter, tick: number): void {
   const look = LOOKS[f.kind];
   if (!look.weapon || !weaponPose(f, tick).trail) return;
-  const len = look.weapon === 'sword' ? 42 : 32;
+  const len = look.weapon === 'sword' ? 42 : look.weapon === 'fork' ? 40 : 32;
   const fx = Math.round(f.x);
   const fy = Math.round(f.y - f.z);
   for (let k = 1; k <= 3; k++) {
@@ -146,8 +225,8 @@ function collapseParts(parts: Part[], look: Look, f: Fighter, fx: number, fy: nu
   const box = (p: Pt, w: number, h: number, c: number) =>
     parts.push({ k: 'r', x: Math.round(X(p) - w / 2), y: Math.round(Y(p) - h / 2), w, h, c });
 
-  if (look.weapon && f.z === 0) {
-    const c = look.weapon === 'sword' ? 0xd8dee6 : 0x7a5230;
+  if (look.weapon && look.weapon !== 'rock' && f.z === 0) {
+    const c = look.weapon === 'sword' ? 0xd8dee6 : look.weapon === 'fork' ? 0x8a6a3a : 0x7a5230;
     parts.push({ k: 'l', x0: fx - f.face * 12, y0: fy - 1, x1: fx + f.face * 26, y1: fy - 2, w: 2, c });
   }
   seg(s.hip, s.kneeBack, 4, look.legBack);
@@ -238,7 +317,27 @@ export function drawFighter(g: Gfx, f: Fighter, tick: number): void {
     R(-1, ty - 2, 3, 2, look.skin);
     R(-3, hy, 7, 9, look.skin);
     R(2, hy + 3, 1, 1, INK);
-    R(-4, hy - 1, 8, 3, look.head);
+    if (look.hat === 'hood') {
+      R(-5, hy - 2, 10, 4, look.head);
+      R(-5, hy + 2, 4, 8, look.head);
+      R(-7, ty - 2, 15, 4, look.head);
+    } else if (look.hat === 'straw') {
+      R(-8, hy - 1, 17, 2, look.head);
+      R(-4, hy - 4, 9, 3, look.head);
+    } else {
+      R(-4, hy - 1, 8, 3, look.head);
+    }
+    if (look.beard) {
+      R(0, hy + 6, 5, 3, look.head);
+      R(-2, hy + 5, 2, 3, look.head);
+    }
+    if (look.crown) {
+      R(-4, hy - 4, 9, 3, GOLD);
+      R(-4, hy - 6, 1, 2, GOLD);
+      R(0, hy - 7, 1, 3, GOLD);
+      R(4, hy - 6, 1, 2, GOLD);
+      R(0, hy - 4, 1, 1, 0xa8281e);
+    }
     const sx = fx + face;
     const sy = ty + 4;
     const [hx, hy2] = handAt(pose, sx, sy, face);

@@ -8,7 +8,8 @@ A satirical retro beat 'em up for the browser, built on Fiore de'i Liberi's *Flo
 - `npm test`: Vitest, combat logic and data checks (`tests/`)
 - `npm run typecheck`: `tsc --noEmit`
 - `npm run check` / `npm run fix`: Biome lint and format
-- `npm run bot`: the playthrough bot's fight-by-fight report (`tools/`); its checks also run in `npm test`
+- `npm run bot`: the playthrough bot's game-by-game report (`tools/`); its checks also run in `npm test`
+- In development, `?wave=N` in the address starts the game at wave N
 - `npm run verify`: all of the above plus a production build; run it before saying work is done
 
 ## Architecture rules

@@ -1,12 +1,32 @@
-import { FIGHTERS, type FighterKind, PEASANT_AI, PLAYER, TARGET } from '../data/fighters';
-import { assignAttackers, keepApart, updatePeasant } from './ai';
+import {
+  FIGHTERS,
+  type FighterKind,
+  MASTER_AI,
+  PEASANT_AI,
+  PLAYER,
+  TARGET,
+  THROWER_AI,
+} from '../data/fighters';
+import { assignAttackers, keepApart, updateMaster, updatePeasant, updateThrower } from './ai';
 import { setState, startAttack, updateAttack } from './combat';
 import { AIR_FRICTION, GRAVITY, GROUND_FRICTION, GROUND_MAX_Y, GROUND_MIN_Y, S, SCREEN_W } from './constants';
 import { random, spread } from './random';
+import { updateRocks } from './rocks';
 import type { Actions, Facing, Fighter, SimEvent, World } from './types';
+import { updateWaves } from './waves';
 
 export function createWorld(seed = 1): World {
-  return { tick: 0, hitstop: 0, fighters: [], playerId: -1, events: [], nextId: 1, rng: seed >>> 0 };
+  return {
+    tick: 0,
+    hitstop: 0,
+    fighters: [],
+    playerId: -1,
+    events: [],
+    nextId: 1,
+    rng: seed >>> 0,
+    projectiles: [],
+    waves: null,
+  };
 }
 
 export function addFighter(world: World, kind: FighterKind, x: number, y: number, face: Facing = 1): Fighter {
@@ -38,9 +58,15 @@ export function addFighter(world: World, kind: FighterKind, x: number, y: number
     engaged: false,
     laneOffset: 0,
     holdBack: 0,
+    guardCooldown: 0,
+    guardNext: false,
+    wantDistance: 0,
   };
-  if (def.ai) {
-    f.cooldown = spread(world, PEASANT_AI.firstCooldown);
+  if (def.ai === 'master') {
+    f.cooldown = spread(world, MASTER_AI.firstCooldown);
+    f.wantDistance = spread(world, MASTER_AI.distance);
+  } else if (def.ai) {
+    f.cooldown = spread(world, def.ai === 'thrower' ? THROWER_AI.firstCooldown : PEASANT_AI.firstCooldown);
     f.laneOffset = (random(world) - 0.5) * PEASANT_AI.laneSpread;
     f.holdBack = random(world) * PEASANT_AI.holdSpread;
   }
@@ -80,6 +106,7 @@ export function step(world: World, actions: Actions): void {
     if (f.remedyTicks > 0) f.remedyTicks--;
     if (f.openingTicks > 0) f.openingTicks--;
     if (f.cooldown > 0) f.cooldown--;
+    if (f.guardCooldown > 0) f.guardCooldown--;
   }
   const player = getPlayer(world);
   updatePlayer(world, player, actions);
@@ -87,8 +114,10 @@ export function step(world: World, actions: Actions): void {
   for (const f of world.fighters) {
     if (f !== player) updateOther(world, f, player);
   }
+  updateRocks(world);
   keepApart(world);
   for (const f of world.fighters) physics(world, f);
+  updateWaves(world);
 }
 
 function updatePlayer(world: World, p: Fighter, a: Actions): void {
@@ -151,10 +180,20 @@ function updateOther(world: World, f: Fighter, player: Fighter): void {
     case 'stun':
       if (f.t >= f.stateTicks) setState(f, 'idle');
       return;
+    case 'guard':
+      // only the master takes guard on his own; it lasts its time, then he may not again for a while
+      if (f.t >= f.stateTicks) {
+        setState(f, 'idle');
+        f.guardCooldown = MASTER_AI.guardCooldown;
+      }
+      return;
     default:
       break;
   }
-  if (FIGHTERS[f.kind].ai === 'melee') updatePeasant(world, f, player);
+  const ai = FIGHTERS[f.kind].ai;
+  if (ai === 'melee') updatePeasant(world, f, player);
+  else if (ai === 'thrower') updateThrower(world, f, player);
+  else if (ai === 'master') updateMaster(world, f, player);
 }
 
 function physics(world: World, f: Fighter): void {

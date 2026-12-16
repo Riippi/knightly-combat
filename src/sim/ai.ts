@@ -1,15 +1,17 @@
-import { FIGHTERS, PEASANT_AI } from '../data/fighters';
+import { FIGHTERS, MASTER_AI, PEASANT_AI, ROCK, THROWER_AI } from '../data/fighters';
 import { MOVES } from '../data/moves';
 import { setState, startAttack, updateAttack } from './combat';
 import { SCREEN_W } from './constants';
-import { spread } from './random';
+import { random, spread } from './random';
 import type { Fighter, FighterState, World } from './types';
 
 /**
- * Peasant AI, ported from the demo. A peasant walks up to the player, but
- * only the nearest few (PEASANT_AI.attackers) close in and swing; the rest
- * hang back at a distance and wait their turn, so a crowd never swarms the
- * player at once. Tuning lives in PEASANT_AI.
+ * The village's AI, ported from the demo. Melee peasants walk up to the
+ * player, but only the nearest few (PEASANT_AI.attackers) close in and swing;
+ * the rest hang back and wait their turn, so a crowd never swarms the player
+ * at once. Rock throwers keep their distance and lob rocks. Conte Gabella
+ * keeps a distance of his own choosing, strikes, and takes guard. Tuning
+ * lives in PEASANT_AI, THROWER_AI and MASTER_AI.
  */
 
 const isMelee = (f: Fighter) => FIGHTERS[f.kind].ai === 'melee';
@@ -58,17 +60,124 @@ export function updatePeasant(world: World, f: Fighter, player: Fighter): void {
     ? player.x + side * reach * PEASANT_AI.engagedReach
     : player.x + side * (PEASANT_AI.holdDistance + f.holdBack);
   const ty = player.y + f.laneOffset * (f.engaged ? PEASANT_AI.engagedLane : 1);
-  const moved = moveToward(f, tx, ty, FIGHTERS[f.kind].speed);
-  if (moved) {
-    if (f.state !== 'walk') setState(f, 'walk');
-    f.walkTicks++;
-  } else if (f.state !== 'idle') {
-    setState(f, 'idle');
-  }
+  walk(f, tx, ty);
 
   if (strike && canSwing(f, player)) {
     f.face = player.x >= f.x ? 1 : -1;
     startAttack(world, f, strike);
+  }
+}
+
+/** One tick of a rock thrower who is free to act. */
+export function updateThrower(world: World, f: Fighter, player: Fighter): void {
+  if (f.state === 'throw') {
+    if (f.t === THROWER_AI.releaseTick) throwRock(world, f, player);
+    if (f.t >= THROWER_AI.throwTicks) {
+      setState(f, 'idle');
+      f.cooldown = spread(world, THROWER_AI.cooldown);
+    }
+    return;
+  }
+  const dx = player.x - f.x;
+  if (Math.abs(dx) > 2) f.face = dx > 0 ? 1 : -1;
+  if (player.state === 'down') {
+    if (f.state !== 'idle') setState(f, 'idle');
+    return;
+  }
+  // stand off at his distance, on whichever side keeps him on screen
+  const side = f.x < player.x ? -1 : 1;
+  const margin = THROWER_AI.screenMargin;
+  let tx = player.x + side * THROWER_AI.standDistance;
+  if (tx < margin || tx > SCREEN_W - margin) tx = player.x - side * THROWER_AI.standDistance;
+  tx = Math.min(SCREEN_W - margin, Math.max(margin, tx));
+  walk(f, tx, player.y + f.laneOffset * THROWER_AI.laneShare);
+
+  const adx = Math.abs(dx);
+  const inLane = Math.abs(player.y - f.y) < THROWER_AI.throwDepth;
+  const onScreen = f.x > THROWER_AI.throwEdge && f.x < SCREEN_W - THROWER_AI.throwEdge;
+  if (f.cooldown <= 0 && inLane && onScreen && adx > THROWER_AI.throwMin && adx < THROWER_AI.throwMax) {
+    setState(f, 'throw');
+    f.face = dx >= 0 ? 1 : -1;
+    world.events.push({ type: 'throw', fighter: f.id });
+  }
+}
+
+/** The rock leaves his hand, aimed to come down where the player stands now. */
+function throwRock(world: World, f: Fighter, player: Fighter): void {
+  const x = f.x + f.face * ROCK.handForward;
+  world.projectiles.push({
+    id: world.nextId++,
+    owner: f.id,
+    x,
+    y: f.y,
+    z: ROCK.handHeight,
+    vx: (player.x - x) / ROCK.flightTicks,
+    vy: (player.y - f.y) / ROCK.flightTicks,
+    vz: ROCK.rise,
+    harmless: false,
+  });
+}
+
+/** One tick of Conte Gabella when he is free to act (not hurt, stunned, in guard or down). */
+export function updateMaster(world: World, f: Fighter, player: Fighter): void {
+  if (f.state === 'attack') {
+    updateAttack(world, f);
+    if ((f.state as FighterState) === 'idle') f.cooldown = spread(world, MASTER_AI.cooldown);
+    return;
+  }
+  const dx = player.x - f.x;
+  const adx = Math.abs(dx);
+  const dy = Math.abs(player.y - f.y);
+  f.face = dx >= 0 ? 1 : -1;
+  if (player.state === 'down') {
+    if (f.state !== 'idle') setState(f, 'idle');
+    return;
+  }
+
+  // take guard: at once after a blow landed on him, or now and then as the scholar winds up
+  if (f.guardNext) {
+    f.guardNext = false;
+    setState(f, 'guard', MASTER_AI.guardAfterHurtTicks);
+    return;
+  }
+  const windingUp = player.state === 'attack' && player.attack && player.t < player.attack.move.windup;
+  if (windingUp && adx < MASTER_AI.guardRange && dy < MASTER_AI.guardDepth && f.guardCooldown <= 0) {
+    const chance = f.hp < f.maxHp / 2 ? MASTER_AI.guardChanceHurt : MASTER_AI.guardChance;
+    if (random(world) < chance) {
+      setState(f, 'guard', MASTER_AI.guardTicks);
+      return;
+    }
+  }
+
+  if (world.tick % MASTER_AI.rethink === 0) f.wantDistance = spread(world, MASTER_AI.distance);
+  const side = f.x < player.x ? -1 : 1;
+  const margin = MASTER_AI.screenMargin;
+  let tx = player.x + side * f.wantDistance;
+  if (tx < margin || tx > SCREEN_W - margin) tx = player.x - side * f.wantDistance;
+  walk(f, Math.min(SCREEN_W - margin, Math.max(margin, tx)), player.y);
+
+  if (
+    f.cooldown <= 0 &&
+    dy < MASTER_AI.strikeDepth &&
+    adx < MASTER_AI.strikeMax &&
+    adx > MASTER_AI.strikeMin
+  ) {
+    const strikes = MASTER_AI.strikes;
+    const move =
+      adx > MASTER_AI.puntaBeyond
+        ? 'masterPunta'
+        : (strikes[Math.floor(random(world) * strikes.length)] ?? 'masterFendente');
+    startAttack(world, f, move);
+  }
+}
+
+/** Walks toward a spot, switching between walking and standing. */
+function walk(f: Fighter, tx: number, ty: number): void {
+  if (moveToward(f, tx, ty, FIGHTERS[f.kind].speed)) {
+    if (f.state !== 'walk') setState(f, 'walk');
+    f.walkTicks++;
+  } else if (f.state !== 'idle') {
+    setState(f, 'idle');
   }
 }
 
@@ -83,9 +192,9 @@ function moveToward(f: Fighter, tx: number, ty: number, speed: number): boolean 
   return true;
 }
 
-/** Peasants standing on top of each other push apart, so a crowd never stacks into one figure. */
+/** Foes standing on top of each other push apart, so a crowd never stacks into one figure. */
 export function keepApart(world: World): void {
-  const crowd = world.fighters.filter((f) => isMelee(f) && f.state !== 'down');
+  const crowd = world.fighters.filter((f) => FIGHTERS[f.kind].ai && f.state !== 'down');
   for (let i = 0; i < crowd.length; i++) {
     for (let j = i + 1; j < crowd.length; j++) {
       const a = crowd[i] as Fighter;

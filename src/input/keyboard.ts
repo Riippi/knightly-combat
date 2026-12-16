@@ -21,6 +21,8 @@ const KEYS: Readonly<Record<string, Button>> = {
 
 export interface KeyboardHooks {
   onPause?: () => void;
+  /** Enter or Space: begin, or play again. */
+  onStart?: () => void;
 }
 
 /** Feeds browser key events into the latch. Uses `code`, so the layout works on any keyboard language. */
@@ -32,6 +34,9 @@ export function bindKeyboard(scene: Scene, latch: ActionLatch, hooks: KeyboardHo
       if (!e.repeat) latch.press(b);
     } else if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
       hooks.onPause?.();
+    } else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !e.repeat) {
+      e.preventDefault();
+      hooks.onStart?.();
     }
   };
   const up = (e: KeyboardEvent) => {

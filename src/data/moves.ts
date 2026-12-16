@@ -1,6 +1,15 @@
 import { S } from '../sim/constants';
 
-export type MoveId = 'fendente' | 'sottano' | 'mezzano' | 'punta' | 'colpoDiVillano';
+export type MoveId =
+  | 'fendente'
+  | 'sottano'
+  | 'mezzano'
+  | 'punta'
+  | 'colpoDiVillano'
+  | 'pitchforkJab'
+  | 'masterFendente'
+  | 'masterMezzano'
+  | 'masterPunta';
 
 /**
  * A strike. Times are ticks at 60 Hz; distances are px for 64 px figures.
@@ -127,6 +136,80 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     next: null,
     remedyStun: 95,
     arc: [-165, 45],
+  },
+  // A peasant's jab with a pitchfork. Fiore has no name for it, so it shows no label in game.
+  pitchforkJab: {
+    id: 'pitchforkJab',
+    label: '',
+    windup: 30,
+    active: 7,
+    recovery: 26,
+    reach: 38 * S,
+    depth: 6,
+    damage: 1.5,
+    knockback: 2.4 * S,
+    launch: 0,
+    lunge: 0,
+    heavy: false,
+    thrust: true,
+    next: null,
+    remedyStun: 75,
+    arc: [-10, -6],
+  },
+  // Conte Gabella's strikes: the scholar's own fendente, mezzano and punta, slower and harder.
+  masterFendente: {
+    id: 'masterFendente',
+    label: 'FENDENTE',
+    windup: 16,
+    active: 6,
+    recovery: 22,
+    reach: 32 * S,
+    depth: 8,
+    damage: 2,
+    knockback: 3 * S,
+    launch: 0,
+    lunge: 0.5 * S,
+    heavy: false,
+    thrust: false,
+    next: null,
+    remedyStun: 60,
+    arc: [-140, 45],
+  },
+  masterMezzano: {
+    id: 'masterMezzano',
+    label: 'MEZZANO',
+    windup: 13,
+    active: 6,
+    recovery: 26,
+    reach: 34 * S,
+    depth: 10,
+    damage: 2.5,
+    knockback: 4 * S,
+    launch: 0,
+    lunge: 0.5 * S,
+    heavy: false,
+    thrust: false,
+    next: null,
+    remedyStun: 60,
+    arc: [-175, 10],
+  },
+  masterPunta: {
+    id: 'masterPunta',
+    label: 'PUNTA',
+    windup: 11,
+    active: 5,
+    recovery: 20,
+    reach: 42 * S,
+    depth: 6,
+    damage: 1.5,
+    knockback: 2 * S,
+    launch: 0,
+    lunge: 0.5 * S,
+    heavy: false,
+    thrust: true,
+    next: null,
+    remedyStun: 60,
+    arc: [-6, -2],
   },
 };
 
