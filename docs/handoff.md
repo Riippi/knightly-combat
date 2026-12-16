@@ -12,11 +12,12 @@ A playable proof of concept exists and proves the core loop, the manuscript art 
 
 ## Current state
 
-The proof of concept is one self-contained HTML file (about 35 KB) with plain Canvas 2D and Web Audio, no engine and no build step. It is published as the [Knightly Conduct demo](https://claude.ai/artifact/NENYTRKsWRjgD6VHYsEJ8W); version 1 (German terms, dusk palette) is in its version history.
+The proof of concept is one self-contained HTML file (about 44 KB), `demo/index.html` in this repository, with plain Canvas 2D and Web Audio, no engine and no build step. An earlier version with 26 px figures is published as the [Knightly Conduct demo](https://claude.ai/artifact/NENYTRKsWRjgD6VHYsEJ8W); version 1 (German terms, dusk palette) is in its version history. The repository copy is the current one.
 
 **What works**
 
 - 320×180 internal resolution, scaled by whole numbers with nearest-neighbour filtering
+- Figures 64 px tall (68 px with a crown), with scenery redrawn to match: huts about half a figure's height, a hip-high fence, trees, a distant castle
 - Fixed 60 Hz logic tick, separate from rendering
 - Movement on a depth plane (x plus a ground lane), with hit checks limited to nearby lanes
 - Player moves: a three-cut chain (fendente, sottano, mezzano), a thrust (punta), a held block (posta di finestra) and a timed parry that stuns and gives a double-damage strike
@@ -32,11 +33,12 @@ The proof of concept is one self-contained HTML file (about 35 KB) with plain Ca
 - All sprites are drawn in code from rectangles and lines, not pixel art; poses are not Fiore's actual plays
 - A single screen, no scrolling stage
 - No four-animal progression, no saves, no music
-- Balance is untested by humans; an automated bot reaches wave 2–3 and beats the boss in isolation
+- Balance is untested by humans; an automated bot reached wave 2–3 and beat the boss in isolation with the 26 px version, before the move to 64 px
+- Not yet adjusted to 64 px figures: the walkable ground band (y 112–170) is shallower than one figure is tall; waves of 5–6 peasants crowd the 320 px screen and waiting peasants stand off-screen; walking is slower relative to body size
 
 **Source files**
 
-- `knightly-conduct.html`, attached in the chat this document came from. Treat it as a reference for feel and tuning numbers, not as a code base to extend: the real project should start clean (see Technical plan).
+- `demo/index.html`. Treat it as a reference for feel and tuning numbers, not as a code base to extend: the real project should start clean (see Technical plan).
 
 ## Decisions made so far
 
@@ -48,6 +50,9 @@ The proof of concept is one self-contained HTML file (about 35 KB) with plain Ca
 | Source | Fiore de'i Liberi only; no German or later sources | Coherence; the treatise is complete enough for a whole game |
 | Tone | Satire carried by text and situation, mechanics played straight | Nobles with swords against peasants with sticks is the historical joke |
 | Era look | 16-bit scale, limited palette | Readable sprites, manageable art volume |
+| Resolution | 320×180, scaled by whole numbers (×4 to 720p, ×6 to 1080p, ×12 to 4K) | Genesis width at 16:9; no blur or black bars on modern screens |
+| Figure size | 64 px tall (about 36% of screen height) | Close to the classic beat 'em up share (He-Man: Dragon Pearl of Destruction measures about 90–95 px of 225, about 40%) at far less art per frame |
+| Art production | AI-assisted: Nano Banana for character and pose drafts, an AI sprite-sheet tool for animation frames, then a cleanup script and hand touch-up in Aseprite | Workable for a solo, AI-built project; raw AI frames drift and are not true pixel art, so cleanup is required |
 | Art style | Manuscript look: parchment, ink lines, washes, gold, red rubrics | Distinctive; tested in the demo and readable |
 | Ranks | Crown = master, garter = scholar, both = counter-master | Taken directly from Fiore's own convention |
 | Progression | Four animals of Fiore's segno: lynx, tiger, lion, elephant | Fiore's four virtues of a fighter map cleanly to stats |
@@ -141,7 +146,8 @@ The screen should look like a page of the Flower of Battle come to life, without
 
 **Figures**
 
-- About 26 px tall in the demo; target 48–64 px for final sprites
+- 64 px tall from sole to top of the head, 68 px with a crown; the demo draws them at this size
+- A sword is about 42 px long, a peasant's stick 32 px, a pitchfork 50 px
 - Manuscript proportions: small head, long legs in hose, short fitted doublet with low belt, pointed shoes
 - Dark 1 px outline on figures, lighter lines on scenery: this contrast is what keeps the style readable
 - Gold crown and garter are the brightest pixels on screen and mark rank
@@ -152,21 +158,26 @@ The screen should look like a page of the Flower of Battle come to life, without
 
 - Parchment ground with hatching that thickens toward the viewer; hatched ground shadows under every figure
 - Ink-line villages, castles, hills with pale colour washes; a red rule framing the screen
+- Scenery near the figures is drawn to their scale: a hut wall is about half a figure's height, a door about chest height, a fence about hip height; only distant things (castle, hills) are small
 - Banners and HUD as red rubric headings and ink text
 
 **Animation pipeline**
 
 1. Pick the plays for a move from the concordance (start, contact and end poses)
-2. Record a HEMA practitioner doing the play on video
-3. Draw key frames in Aseprite from the manuscript pose, in-betweens from the video
-4. Export a sprite sheet with JSON frame data; tag active (hitbox) frames in Aseprite
+2. Generate the character and key poses with Nano Banana, giving it the manuscript play as a pose reference (Getty scans are free to use; check Morgan and BnF terms first) and a reference image of the character for consistency
+3. Generate in-between frames with an AI sprite-sheet tool (spritesheets.ai or similar; check its features, price and terms of use)
+4. Run every frame through a cleanup script in `tools/`: downscale with nearest-neighbour to 64 px, snap colours to the palette, redraw a clean 1 px ink outline, align the feet to one anchor point, pack the sheet with JSON frame data
+5. Touch up by hand in Aseprite (or LibreSprite or Pixelorama), fix poses that drifted, and tag the active (hitbox) frames
+6. Where poses look wrong to a fencer, film a HEMA practitioner doing the play and correct from the video
 
 Budget about 50–80 frames per character per weapon. Draw weapons on a separate layer where possible so one body can carry several weapons.
 
+Known weaknesses of AI frames: blurry "fake" pixel art at about 1024 px, drift between frames (sword length, limb length, foot position), anatomically or technically wrong fencing poses, and fixed frame counts that do not match the move data. Test the pipeline on one move (the scholar's idle and a fendente) before committing to it. Steam requires disclosure of AI-generated content, and itch.io has a tag for it.
+
 **Audio**
 
-- Sound effects generated (jsfxr or Bfxr) or recorded steel; the demo synthesises them at run time
-- Music: chiptune with medieval modes and instruments (BeepBox or Furnace); none in the demo yet
+- Sound effects generated with jsfxr (browser-based, closest to what the demo synthesises at run time), or recorded steel
+- Music: chiptune with medieval modes and instruments, made in BeepBox to start; Furnace if a more authentic 16-bit chip sound is wanted; none in the demo yet
 - Browsers block sound until a key press or click, so the title screen doubles as the audio unlock
 
 ## Technical plan
@@ -180,10 +191,14 @@ Start a clean TypeScript project on Phaser 4 with Vite; port the demo's design a
 | Language | TypeScript | Familiar from day-to-day web work; types help with move data |
 | Engine | Phaser 4 | Sprite animation, input, scenes, cameras, audio, pixel-art settings (`pixelArt`, `roundPixels`) built in; the current version (stable since April 2026) with a faster WebGL renderer |
 | Build | Vite | Fast dev server, simple static build |
-| Art | Aseprite | Sprite sheets plus JSON frame tags that Phaser reads |
-| Levels | Tiled, or a simple JSON format | Stage layout and spawn triggers |
-| Tests | Vitest for combat logic; headless playthrough bot as in the demo | Catch regressions in frame data and AI |
-| Hosting | itch.io for public builds; desktop wrapper (Tauri or Electron) later | Easy sharing, Steam option open |
+| Art | Nano Banana and an AI sprite-sheet tool for drafts; Aseprite (about $20, or free when built from source) for cleanup | Sprite sheets plus JSON frame tags that Phaser reads; see Animation pipeline |
+| Levels | Plain JSON at first; Tiled only if stages get complex | A stage is mostly a background and spawn triggers, and AI tools edit JSON directly |
+| Lint and format | Biome | One fast tool instead of ESLint plus Prettier |
+| Tests | Vitest for combat logic and the headless playthrough bot; Playwright later for in-browser tests if needed | Catch regressions in frame data and AI |
+| CI | GitHub Actions | The repository is on GitHub; free for public repositories |
+| AI coding | Claude Code with a `CLAUDE.md` in the repository | Tells every AI session the architecture rules, the Phaser 4 caveat, the Fiore accuracy rule and how to run the tests |
+| Audio | jsfxr for effects, BeepBox for music | Both free and browser-based |
+| Hosting | itch.io for public builds; desktop wrapper later, Tauri preferred over Electron for its smaller builds | Easy sharing, Steam option open |
 
 **Why Phaser 4 rather than Phaser 3:** Phaser 4 is the current, maintained version, and the parts this game needs (scenes, sprites, animation, input, cameras, tweens) keep the Phaser 3 API, so most Phaser 3 tutorials still apply. What changed is mostly advanced rendering: custom pipelines were replaced, and masks and effects became filters. The project is built mostly with AI help, and AI models have seen far more Phaser 3 code, so expect them to write Phaser 3 habits now and then; check effects, masks and shaders against the Phaser 4 docs.
 
@@ -211,8 +226,10 @@ Godot with web export stays a fallback if a visual editor becomes more important
 
 **Demo values worth keeping as starting tuning**
 
-- Player: 12 health; fendente 9 wind-up, 5 active, 13 recovery frames, reach 30 px
-- Punta reach 41 px against the pitchfork's 38 and the stick's 21
+Distances below are for the demo's original 26 px figures. The demo now multiplies them by S = 2.5 for 64 px figures (written as `reach:30*S` in its tables), along with knockback, jump heights and the rock's arc. Walking speeds grew only about 1.5× (player 2 px per frame) so the 320 px screen does not fly past, and lane depths (up and down hit tolerance) are unchanged. Frame counts are independent of size.
+
+- Player: 12 health; fendente 9 wind-up, 5 active, 13 recovery frames, reach 30 px (75 px at 64 px figures)
+- Punta reach 41 px against the pitchfork's 38 and the stick's 21 (about 102, 95 and 52 px at 64 px figures)
 - Remedy window 10 frames; double-damage window 100 frames after a remedy
 - Hitstop 4 frames on light hits, 7 on heavy, 10 on a remedy
 
@@ -222,8 +239,8 @@ The work runs in four phases, and the vertical slice is the milestone that decid
 
 | Phase | Contents | Gate to leave it |
 | --- | --- | --- |
-| 1. Foundation | Phaser + Vite project, sim core in plain TS, move data format, port the demo loop, playthrough bot | Demo parity: same feel as the HTML demo |
-| 2. Vertical slice (next) | Chapter 1 on one scrolling stage, pixel-art scholar and three peasant types, first animal upgrades, master Conte Gabella | Slice playtest: style readable, remedy fun |
+| 1. Foundation (next) | Phaser + Vite project, sim core in plain TS, move data format, port the demo loop, playthrough bot | Demo parity: same feel as the HTML demo |
+| 2. Vertical slice | Chapter 1 on one scrolling stage, pixel-art scholar and three peasant types, first animal upgrades, master Conte Gabella | Slice playtest: style readable, remedy fun |
 | 3. Production | Chapters 2 to 4 (close play, dagger, armour, poleaxe), a master per chapter, music and saves, full four-animal tree | Content complete: all chapters playable |
 | 4. Release | Polish and balance, Fiore accuracy review, itch.io build, desktop wrapper, image rights cleared | Release |
 
@@ -231,23 +248,25 @@ No dates are set yet; each phase ends only when its gate is met.
 
 **First steps (Foundation)**
 
-- [ ] Create the repository: TypeScript, Vite, Phaser 4, Vitest, lint and format
+- [ ] Set up the project: TypeScript, Vite, Phaser 4, Vitest, Biome, and a `CLAUDE.md` with the architecture rules
 - [ ] Write the move data format and port the demo's four strikes, block and remedy into it
 - [ ] Build the fixed-step combat simulation with no Phaser imports, plus unit tests
-- [ ] Port the stick peasant and the crowd rule; run the playthrough bot in CI
-- [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity
-- [ ] Draw one test sprite at 48 px and 64 px to settle the sprite size
+- [ ] Port the stick peasant and the crowd rule; run the playthrough bot in GitHub Actions
+- [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity at 320×180 with 64 px figures
+- [ ] Deepen the ground band and fix crowding for 64 px figures (smaller waves or waiting spots on screen)
+- [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game
+- [x] Settle the sprite size: 64 px, tested in the demo
 
 ## Open questions and risks
 
 **Open questions**
 
 - [ ] Tone of the satire: deadpan dark, comedic, or a reveal of why the peasants revolt?
-- [ ] Final sprite size: 48 px or 64 px tall?
+- [x] Final sprite size: 64 px tall at 320×180
 - [ ] Chapter order: start with the sword (clearest fantasy) or follow Fiore's book order (grappling first)?
 - [ ] How literal should techniques be: exact plays from the book, or simplified moves named after them?
 - [ ] Local two-player co-op: in scope, and does a second scholar fit the satire?
-- [ ] Who draws the pixel art, and is there a HEMA club to film reference with?
+- [ ] Does the AI art pipeline hold up after the one-move test, or is a pixel artist needed? Is there a HEMA club to film reference with?
 - [ ] Phaser 4 or Godot: confirm after a one-week spike
 - [ ] Commercial release or free project? This decides how carefully image rights must be cleared
 
@@ -255,7 +274,8 @@ No dates are set yet; each phase ends only when its gate is met.
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
-| Art volume | 50–80 frames per character per weapon; the main schedule risk | One weapon per chapter, layered weapons, vertical slice first |
+| Art volume | 50–80 frames per character per weapon; the main schedule risk | One weapon per chapter, layered weapons, vertical slice first, AI-assisted drafts with scripted cleanup |
+| AI art quality | Frames drift, poses read as wrong to fencers, some players avoid AI art | Test on one move first; scripted cleanup and hand fixes; disclose AI use on Steam and itch.io |
 | Readability of the manuscript style | Depth lanes and hits hard to read on flat parchment | Keep the demo's outline contrast, shadows and ground hatching; playtest |
 | Historical accuracy | HEMA players notice wrong terms or plays | Check every term against the concordance; ask a Fiore instructor to review |
 | Satire landing badly | Reads as cruelty rather than critique | Keep the joke on the nobles; test the text with outside readers |
@@ -266,5 +286,5 @@ No dates are set yet; each phase ends only when its gate is met.
 
 - [Fiore de'i Liberi on Wiktenauer](https://wiktenauer.com/wiki/Fiore_de%27i_Liberi): biography, the manuscript concordance with scans and translations
 - [Knightly Conduct demo](https://claude.ai/artifact/NENYTRKsWRjgD6VHYsEJ8W): the playable proof of concept
-- Genre references: Golden Axe, Knights of the Round and King of Dragons for sword brawler feel
-- Tools: Phaser 4, Vite, Aseprite, Tiled, jsfxr or Bfxr, BeepBox or Furnace
+- Genre references: Golden Axe, Knights of the Round and King of Dragons for sword brawler feel; [He-Man and the Masters of the Universe: Dragon Pearl of Destruction](https://store.steampowered.com/app/3749580/) (Bitmap Bureau, due February 2027) as a current retro brawler, about 400×225 with 90–95 px figures by measuring its Steam screenshots
+- Tools: Phaser 4, Vite, Vitest, Biome, GitHub Actions, Claude Code, Nano Banana, an AI sprite-sheet tool, Aseprite, jsfxr, BeepBox
