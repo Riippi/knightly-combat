@@ -78,7 +78,14 @@ export class StageScene extends Phaser.Scene {
 
   create(): void {
     this.world = this.newWorld();
-    drawStage(this.add.graphics());
+    // drawn once and baked into a texture, so its thousands of pixels are not redrawn every frame
+    if (!this.textures.exists('stage')) {
+      const stage = this.make.graphics({}, false);
+      drawStage(stage);
+      stage.generateTexture('stage', SCREEN_W, SCREEN_H);
+      stage.destroy();
+    }
+    this.add.image(0, 0, 'stage').setOrigin(0, 0);
     this.gfx = this.add.graphics();
     this.hud = this.add.graphics();
     bindKeyboard(this, this.latch, {

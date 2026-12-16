@@ -116,7 +116,12 @@ export const PEASANT_AI = {
   holdDistance: 100,
   holdSpread: 52,
   /** Each peasant keeps his own lane offset, so a crowd spreads up and down the ground. */
-  laneSpread: 28,
+  laneSpread: 40,
+  /**
+   * His spot stays this far inside the screen: when it would fall beyond the
+   * edge he takes the other side of the player, so the crowd stays in view.
+   */
+  standMargin: 20,
   /** Engaged peasants keep this share of their lane offset and step into the player's lane. */
   engagedLane: 0.2,
   /** Walking up or down the ground is slower than along it. */

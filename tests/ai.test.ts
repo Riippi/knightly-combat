@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, HITSTOP, PEASANT_AI } from '../src/data/fighters';
 import { MOVES } from '../src/data/moves';
-import { canSwing } from '../src/sim/ai';
+import { canSwing, standX } from '../src/sim/ai';
 import { SCREEN_W } from '../src/sim/constants';
 import type { Fighter, World } from '../src/sim/types';
 import { addFighter, createWorld } from '../src/sim/world';
@@ -146,6 +146,36 @@ describe('the crowd rule', () => {
     expect(far.engaged).toBe(true);
   });
 
+  it('lets a peasant mid-swing keep his place when another comes nearer', () => {
+    const { world, player, peasants } = crowd([110, 240, 20]);
+    const [near, other, far] = peasants as [Fighter, Fighter, Fighter];
+    for (let i = 0; i < 600 && near.state !== 'attack'; i++) {
+      player.x = 160;
+      tick(world, { guardHeld: true });
+    }
+    expect(near.state).toBe('attack');
+    far.x = 150;
+    far.y = player.y;
+    tick(world, { guardHeld: true });
+    expect(near.engaged).toBe(true);
+    expect(far.engaged).toBe(true);
+    expect(other.engaged).toBe(false);
+  });
+
+  it('keeps the whole crowd on screen when the player stands near an edge', () => {
+    const { world, player, peasants } = crowd([300, 280, 260, 240]);
+    for (let i = 0; i < 900; i++) {
+      player.x = 40;
+      player.y = 140;
+      tick(world, { guardHeld: true });
+    }
+    for (const f of peasants) {
+      expect(f.x).toBeGreaterThanOrEqual(PEASANT_AI.standMargin - 6);
+      expect(f.x).toBeLessThanOrEqual(SCREEN_W - PEASANT_AI.standMargin + 6);
+      expect(f.x).toBeGreaterThan(player.x);
+    }
+  });
+
   it('keeps peasants from standing inside each other', () => {
     const { world, peasants } = crowd([100, 100]);
     for (const f of peasants) f.cooldown = 9999;
@@ -169,5 +199,24 @@ describe('chance in the simulation', () => {
     };
     expect(fight(7)).toBe(fight(7));
     expect(fight(7)).not.toBe(fight(8));
+  });
+});
+
+describe('where a foe stands', () => {
+  const m = 20;
+
+  it('keeps his side while the spot fits on screen, up to the exact margin', () => {
+    expect(standX(120, -1, 100, m)).toBe(20);
+    expect(standX(200, 1, 100, m)).toBe(300);
+  });
+
+  it('takes the other side once the spot would fall past the margin', () => {
+    expect(standX(119.5, -1, 100, m)).toBeCloseTo(219.5);
+    expect(standX(200.5, 1, 100, m)).toBeCloseTo(100.5);
+  });
+
+  it('stays on the roomier side, at the margin, when neither side fits', () => {
+    expect(standX(160, -1, 150, m)).toBe(20);
+    expect(standX(170, 1, 150, m)).toBe(20);
   });
 });

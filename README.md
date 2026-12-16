@@ -38,7 +38,7 @@ Open `demo/index.html` in a desktop browser and press Enter.
 
 ## Status
 
-Phase 1 (Foundation) is under way: the project setup, the combat core with the scholar's strikes, guard and remedy, the peasant AI with the crowd rule, the playthrough bot, and the demo's waves, enemies and master, its sound and gamepad are done; the manuscript stage and deeper ground come next. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
+Phase 1 (Foundation) is under way: the project setup, the combat core with the scholar's strikes, guard and remedy, the peasant AI with the crowd rule, the playthrough bot, and the demo's waves, enemies and master, its sound and gamepad, the manuscript stage and a deeper ground are done; testing the AI art pipeline comes next. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
 
 ## Source
 

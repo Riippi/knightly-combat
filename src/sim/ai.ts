@@ -18,12 +18,18 @@ const isMelee = (f: Fighter) => FIGHTERS[f.kind].ai === 'melee';
 
 /** The crowd rule: mark the nearest living melee peasants as engaged, the rest as waiting. */
 export function assignAttackers(world: World, player: Fighter): void {
+  // a peasant mid-swing keeps his place until the swing ends; the nearest of the rest fill the others
   const crowd = world.fighters
     .filter((f) => isMelee(f) && f.state !== 'down')
     .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
-  crowd.forEach((f, i) => {
-    f.engaged = i < PEASANT_AI.attackers;
-  });
+  let free = PEASANT_AI.attackers - crowd.filter((f) => f.state === 'attack').length;
+  for (const f of crowd) {
+    if (f.state === 'attack') f.engaged = true;
+    else {
+      f.engaged = free > 0;
+      if (f.engaged) free--;
+    }
+  }
 }
 
 /** Whether a peasant standing where he is may start his strike this tick. */
@@ -35,6 +41,17 @@ export function canSwing(f: Fighter, player: Fighter): boolean {
   const dy = Math.abs(player.y - f.y);
   const onScreen = f.x > PEASANT_AI.screenMargin && f.x < SCREEN_W - PEASANT_AI.screenMargin;
   return onScreen && dy <= m.depth - 1 && dx <= m.reach && dx >= PEASANT_AI.minDistance;
+}
+
+/**
+ * Where a foe stands `distance` from the player on his `side`, kept `margin`
+ * inside the screen: when that spot is beyond the edge and the other side has
+ * more room, he takes the other side.
+ */
+export function standX(playerX: number, side: -1 | 1, distance: number, margin: number): number {
+  const room = (s: -1 | 1) => (s < 0 ? playerX - margin : SCREEN_W - margin - playerX);
+  const take: -1 | 1 = room(side) < distance && room(-side as -1 | 1) > room(side) ? (-side as -1 | 1) : side;
+  return Math.min(SCREEN_W - margin, Math.max(margin, playerX + take * distance));
 }
 
 /** One tick of a peasant who is free to act (not hurt, stunned or down). */
@@ -56,9 +73,8 @@ export function updatePeasant(world: World, f: Fighter, player: Fighter): void {
   const strike = FIGHTERS[f.kind].strike;
   const reach = strike ? MOVES[strike].reach : 0;
   const side = f.x < player.x ? -1 : 1;
-  const tx = f.engaged
-    ? player.x + side * reach * PEASANT_AI.engagedReach
-    : player.x + side * (PEASANT_AI.holdDistance + f.holdBack);
+  const distance = f.engaged ? reach * PEASANT_AI.engagedReach : PEASANT_AI.holdDistance + f.holdBack;
+  const tx = standX(player.x, side, distance, PEASANT_AI.standMargin);
   const ty = player.y + f.laneOffset * (f.engaged ? PEASANT_AI.engagedLane : 1);
   walk(f, tx, ty);
 
@@ -86,10 +102,7 @@ export function updateThrower(world: World, f: Fighter, player: Fighter): void {
   }
   // stand off at his distance, on whichever side keeps him on screen
   const side = f.x < player.x ? -1 : 1;
-  const margin = THROWER_AI.screenMargin;
-  let tx = player.x + side * THROWER_AI.standDistance;
-  if (tx < margin || tx > SCREEN_W - margin) tx = player.x - side * THROWER_AI.standDistance;
-  tx = Math.min(SCREEN_W - margin, Math.max(margin, tx));
+  const tx = standX(player.x, side, THROWER_AI.standDistance, THROWER_AI.screenMargin);
   walk(f, tx, player.y + f.laneOffset * THROWER_AI.laneShare);
 
   const adx = Math.abs(dx);

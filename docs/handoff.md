@@ -255,8 +255,8 @@ No dates are set yet; each phase ends only when its gate is met.
 - [x] Port the stick peasant's AI (approach, hold back, attack) and the crowd rule (`src/sim/ai.ts`); write the playthrough bot and run it in GitHub Actions (`tools/`, checked by `tests/playthrough.test.ts`)
 - [x] Port the demo's waves with banners, the rock thrower, the pitchfork man and Conte Gabella, with the title and end screens; the bot plays through all waves (`src/data/waves.ts`, `src/sim/waves.ts`)
 - [x] Port sound and mute, and gamepad input: the demo's synthesized sounds as data (`src/data/sounds.ts`), played on simulation events (`src/audio/`); mute is remembered between visits
-- [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity at 320×180 with 64 px figures
-- [ ] Deepen the ground band and fix crowding for 64 px figures (smaller waves or waiting spots on screen)
+- [x] Rebuild the parchment stage in Phaser (`src/render/stage.ts`): the demo's village, fence, trees, castle and sky, baked into one texture
+- [x] Deepen the ground band and fix crowding for 64 px figures: the horizon moved up from 106 to 92 and feet walk on y 100–172 (72 px deep, was 58); a foe whose spot would fall past the screen edge takes the other side of the player, so the crowd stays in view; a peasant mid-swing keeps his place in the crowd rule
 - [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game
 - [x] Settle the sprite size: 64 px, tested in the demo
 

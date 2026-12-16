@@ -5,9 +5,15 @@ export const SCREEN_H = 180;
 /** Simulation rate. Every frame count in the data files is a tick at this rate. */
 export const TICK_HZ = 60;
 
-/** The walkable ground band: the y of a figure's feet. */
-export const GROUND_MIN_Y = 112;
-export const GROUND_MAX_Y = 170;
+/** Where the ground meets the scenery. The demo had it at 106, sized for 26 px figures. */
+export const HORIZON_Y = 92;
+
+/**
+ * The walkable ground band: the y of a figure's feet. 72 px deep (the demo's
+ * was 58), so 64 px figures can stand one behind another without hiding each other.
+ */
+export const GROUND_MIN_Y = 100;
+export const GROUND_MAX_Y = 172;
 
 /** Figures are 64 px tall. */
 export const FIGURE_HEIGHT = 64;
