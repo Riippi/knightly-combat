@@ -148,48 +148,86 @@ const bg=document.createElement('canvas');bg.width=W;bg.height=H;
   const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
   const ln=(x0,y0,x1,y1,c)=>{const dx=x1-x0,dy=y1-y0,n=Math.max(Math.abs(dx),Math.abs(dy))|0;for(let i=0;i<=n;i++){const t=n?i/n:0;r(x0+dx*t,y0+dy*t,1,1,c);}};
   const SCEN='#7a6040',LIGHT='#a88c62',HATCH='#cdb88c';
+  // Scenery is drawn at the scale of the 64 px figures: a hut wall is about half a man's
+  // height, the fence comes to his hip, and only the distant castle and hills stay small.
+  const WALL='#efe0ba',THATCH='#d8b878',STRAW='#a88850',WOOD='#5a4028',LEAF='#c4c48a',LEAFD='#a8a870';
   r(0,0,W,H,PARCH);
   for(let i=0;i<1600;i++)r(R()*W,R()*H,1,1,R()<0.5?'#dfcc9e':'#f2e6c6');
   // faint ruling lines like a scribe's page
-  for(let y=10;y<96;y+=9)for(let x=12;x<W-12;x++)if(R()<0.8)r(x,y,1,1,'#e0cda2');
+  for(let y=8;y<62;y+=9)for(let x=12;x<W-12;x++)if(R()<0.8)r(x,y,1,1,'#e0cda2');
   // gilded sun with inked rays
-  const sx=252,sy=36;
-  for(let dy=-7;dy<=7;dy++){const w=Math.round(Math.sqrt(49-dy*dy)*2);r(sx-w/2,sy+dy,w,1,'#e2b850');}
-  for(let a=0;a<360;a+=5){const t=a*Math.PI/180;r(sx+Math.cos(t)*8,sy+Math.sin(t)*8,1,1,SCEN);}
-  for(let k=0;k<12;k++){const t=k*Math.PI/6;ln(sx+Math.cos(t)*10,sy+Math.sin(t)*10,sx+Math.cos(t)*14,sy+Math.sin(t)*14,LIGHT);}
+  const sx=228,sy=24;
+  for(let dy=-8;dy<=8;dy++){const w=Math.round(Math.sqrt(64-dy*dy)*2);r(sx-w/2,sy+dy,w,1,'#e2b850');}
+  for(let a=0;a<360;a+=4){const t=a*Math.PI/180;r(sx+Math.cos(t)*9,sy+Math.sin(t)*9,1,1,SCEN);}
+  for(let k=0;k<12;k++){const t=k*Math.PI/6;ln(sx+Math.cos(t)*11,sy+Math.sin(t)*11,sx+Math.cos(t)*16,sy+Math.sin(t)*16,LIGHT);}
   // birds
-  for(const[bx,by]of[[110,26],[122,20],[134,30],[190,18]]){r(bx-2,by-1,1,1,SCEN);r(bx-1,by,1,1,SCEN);r(bx,by-1,1,1,SCEN);r(bx+1,by-2,1,1,SCEN);}
+  for(const[bx,by]of[[150,22],[164,15],[176,26],[290,14]]){ln(bx-4,by-2,bx-1,by,SCEN);ln(bx-1,by,bx+3,by-3,SCEN);}
   // far hills: outline only, sparse hatching
-  const far=x=>Math.round(72+Math.sin(x*0.025)*6+Math.sin(x*0.07+1)*3);
+  const far=x=>Math.round(66+Math.sin(x*0.022)*6+Math.sin(x*0.07+1)*3);
   for(let x=0;x<W;x++){r(x,far(x),1,1,LIGHT);if(x%6===0){r(x,far(x)+3,1,1,HATCH);r(x+1,far(x)+4,1,1,HATCH);}}
+  const box=(x,y,w,h,fill=WALL,edge=SCEN)=>{r(x,y,w,h,fill);ln(x,y,x+w-1,y,edge);ln(x,y+h-1,x+w-1,y+h-1,edge);ln(x,y,x,y+h-1,edge);ln(x+w-1,y,x+w-1,y+h-1,edge);};
+  const merlons=(x,y,w)=>{for(let k=x;k<x+w-1;k+=5)box(k,y-3,3,3);};
   // the castle on the hill, where the taxes go
-  const box=(x,y,w,h)=>{r(x,y,w,h,'#efe0ba');ln(x,y,x+w-1,y,SCEN);ln(x,y+h-1,x+w-1,y+h-1,SCEN);ln(x,y,x,y+h-1,SCEN);ln(x+w-1,y,x+w-1,y+h-1,SCEN);};
-  box(58,61,28,15);box(48,48,10,28);box(84,54,9,22);box(68,54,7,8);
-  for(let x=48;x<58;x+=3)r(x,46,2,2,SCEN);for(let x=84;x<93;x+=3)r(x,52,2,2,SCEN);for(let x=59;x<86;x+=4)r(x,59,2,2,SCEN);
-  r(51,52,2,4,INK);r(87,58,2,3,INK);r(70,57,2,3,INK);r(62,70,4,6,INK);
-  ln(53,36,53,46,SCEN);r(54,36,5,1,RED);r(54,37,4,1,RED);r(54,38,2,1,RED);
+  (function castle(x,base){
+    box(x+14,base-24,46,24);merlons(x+15,base-24,44);
+    box(x+28,base-36,18,12);merlons(x+28,base-36,18);
+    box(x,base-42,16,42);merlons(x,base-42,16);
+    box(x+58,base-34,14,34);merlons(x+58,base-34,14);
+    r(x+6,base-34,2,6,INK);r(x+6,base-20,2,6,INK);r(x+64,base-26,2,5,INK);r(x+36,base-32,2,5,INK);
+    r(x+32,base-12,10,12,INK);r(x+33,base-13,8,1,INK);r(x+34,base-14,6,1,INK); // gate
+    for(let k=x+18;k<x+56;k+=6)r(k,base-18,1,1,LIGHT);
+    ln(x+8,base-58,x+8,base-45,SCEN);r(x+9,base-58,8,2,RED);r(x+9,base-56,5,2,RED);r(x+9,base-54,2,1,RED);
+  })(96,72);
   // near hills with a pale green wash
-  const near=x=>Math.round(87+Math.sin(x*0.04+2)*4+Math.sin(x*0.11)*2);
+  const near=x=>Math.round(84+Math.sin(x*0.035+2)*5+Math.sin(x*0.1)*2);
   for(let x=0;x<W;x++){const h=near(x);r(x,h,1,106-h,'#d8d4a4');r(x,h,1,1,SCEN);if(x%4===0)r(x+1,h+3,1,1,'#bcb482');}
-  // village huts in line and wash
-  function hut(x,w,h,rh){
-    const base=104;box(x,base-h,w,h);
-    ln(x+(w>>1),base-h,x+(w>>1),base-1,LIGHT);
-    r(x+(w>>1)-2,base-7,4,7,'#5a4028');r(x+3,base-h+3,3,3,'#e0b040');ln(x+2,base-h+2,x+6,base-h+2,SCEN);
-    for(let i=0;i<rh;i++){const rw=Math.round((w+6)*(i+1)/rh),lx=x+w/2-rw/2;r(lx,base-h-rh+i,rw,1,'#d8b878');r(lx,base-h-rh+i,1,1,SCEN);r(lx+rw-1,base-h-rh+i,1,1,SCEN);
-      for(let k=(i%3);k<rw-1;k+=3)r(lx+k,base-h-rh+i,1,1,'#a88850');}
-    r(x+w/2,base-h-rh-1,1,1,SCEN);ln(x-3,base-h,x+w+2,base-h,SCEN);
+  // a tree: overlapping round blobs of wash, inked only on the outside edge
+  function tree(cx,base,trunkH,blobs){
+    box(cx-2,base-trunkH,5,trunkH,'#8a6a46');ln(cx,base-trunkH+4,cx,base-2,'#6a4e30');
+    const ins=(x,y)=>blobs.some(([bx,by,br])=>(x-cx-bx)**2+(y-base+trunkH-by)**2<=br*br);
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(const[bx,by,br]of blobs){x0=Math.min(x0,cx+bx-br);x1=Math.max(x1,cx+bx+br);y0=Math.min(y0,base-trunkH+by-br);y1=Math.max(y1,base-trunkH+by+br);}
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(!ins(x,y))continue;
+      const edge=!ins(x-1,y)||!ins(x+1,y)||!ins(x,y-1)||!ins(x,y+1);
+      r(x,y,1,1,edge?SCEN:((x*7+y*3)%11===0?LEAFD:LEAF));}
   }
-  hut(16,22,13,10);hut(132,26,14,11);hut(194,20,12,9);hut(262,28,15,12);
-  // smoke curl
-  for(let i=0;i<10;i++)r(279+Math.round(Math.sin(i*0.8)*2),76-i*2,1,1,LIGHT);
-  // fence
-  for(let x=4;x<W;x+=12)ln(x,99,x,106,SCEN);ln(0,101,W,101,LIGHT);
+  // a half-timbered hut with a thatched roof, a door and a shuttered window
+  function hut(x,w,wallH,roofH,o={}){
+    const base=104,top=base-wallH;
+    box(x,top,w,wallH);
+    ln(x+3,top,x+3,base-1,LIGHT);ln(x+w-4,top,x+w-4,base-1,LIGHT);ln(x,top+Math.round(wallH*0.45),x+w-1,top+Math.round(wallH*0.45),LIGHT);
+    ln(x+4,top+Math.round(wallH*0.45),x+12,top+1,LIGHT);ln(x+w-5,top+Math.round(wallH*0.45),x+w-13,top+1,LIGHT);
+    const dx=x+Math.round(w*(o.doorAt||0.58));
+    box(dx,base-19,10,19,WOOD,SCEN);ln(dx+5,base-18,dx+5,base-2,'#3e2c1a');r(dx+7,base-10,1,2,GOLD);
+    const wx=x+Math.round(w*(o.winAt||0.2));
+    box(wx,top+8,9,8,'#e0b040');ln(wx+4,top+8,wx+4,top+15,SCEN);ln(wx,top+11,wx+8,top+11,SCEN);
+    box(wx-4,top+8,4,8,'#8a6a46');
+    // thatch: a trapezoid of straw rows, overhanging the walls
+    for(let i=0;i<roofH;i++){
+      const k=(i+1)/roofH,rw=Math.round(w*0.4+(w+10-w*0.4)*k),lx=Math.round(x+w/2-rw/2),y=top-roofH+i;
+      r(lx,y,rw,1,THATCH);r(lx,y,1,1,SCEN);r(lx+rw-1,y,1,1,SCEN);
+      for(let q=((i>>1)%3)+1;q<rw-1;q+=3)if((i+q)%4!==0)r(lx+q,y,1,1,STRAW);
+    }
+    const tw=Math.round(w*0.4+(w+10-w*0.4)/roofH);
+    ln(Math.round(x+w/2-tw/2),top-roofH,Math.round(x+w/2+tw/2)-1,top-roofH,SCEN);
+    ln(x-5,top,x+w+4,top,SCEN);ln(x-5,top+1,x+w+4,top+1,STRAW);
+    if(o.chimney){const cx=x+Math.round(w*0.7);box(cx,top-roofH-6,6,12,'#b8a080');
+      for(let i=0;i<16;i++)r(cx+3+Math.round(Math.sin(i*0.7)*3),top-roofH-8-i*2,1,1,LIGHT);}
+  }
+  hut(4,54,30,20);
+  tree(160,104,24,[[0,-8,12],[-9,-2,9],[9,-1,9],[0,-18,8]]);
+  hut(180,58,32,22,{chimney:true,doorAt:0.2,winAt:0.66});
+  tree(254,104,18,[[0,-6,9],[-6,0,7],[7,0,7]]);
+  hut(272,54,28,19,{doorAt:0.3,winAt:0.7});
+  // wattle fence at hip height, in front of the village
+  for(let x=2;x<W;x+=16){box(x,85,3,21,'#a88458');r(x+1,84,1,1,SCEN);}
+  for(const y of[91,99]){ln(0,y,W,y,SCEN);ln(0,y+1,W,y+1,LIGHT);}
   // the ground: darker parchment with ink hatching that thickens toward the viewer
   r(0,106,W,74,'#e2cfa2');ln(0,106,W,106,SCEN);
-  for(let x=0;x<W;x+=2)if(R()<0.6)ln(x,107,x+(R()<0.5?-1:1),109+(R()*2|0),'#8a9a58');
-  for(let y=112;y<H;y+=3){const d=0.12+(y-112)/(H-112)*0.45;for(let x=0;x<W;x+=4)if(R()<d)ln(x,y,x+2+(R()*2|0),y,HATCH);}
-  for(let x=0;x<W;x+=5){r(x,134,3,1,'#c8b282');r(x+2,152,3,1,'#c8b282');}
+  for(let x=0;x<W;x+=2)if(R()<0.6){const h=2+(R()*3|0);ln(x,107,x+(R()<0.5?-1:1),107+h,'#8a9a58');}
+  for(let y=112;y<H;y+=4){const d=0.12+(y-112)/(H-112)*0.45;for(let x=0;x<W;x+=6)if(R()<d)ln(x,y,x+3+(R()*4|0),y,HATCH);}
+  for(let i=0;i<14;i++){const x=R()*W|0,y=116+(R()*56|0);r(x,y,3,2,'#c8b282');r(x,y+2,3,1,LIGHT);}
+  for(let x=0;x<W;x+=7){r(x,134,4,1,'#c8b282');r(x+3,152,4,1,'#c8b282');}
   for(let y=168;y<H;y++)for(let x=(y%2);x<W;x+=2)r(x,y,1,1,'#d6c08e');
   // rubricated frame
   ln(1,1,W-2,1,RED);ln(1,H-2,W-2,H-2,RED);ln(1,1,1,H-2,RED);ln(W-2,1,W-2,H-2,RED);
