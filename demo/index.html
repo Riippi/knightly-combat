@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Knightly Conduct (Fiore edition)</title>
+<style>
+:root{
+  --page:#cfc6b2; --ink:#2a1c10; --soft:#5a4630; --key:#efe4cb; --keyline:#9a8460; --edge:#2a1c10;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#1d1712; --ink:#eadcc0; --soft:#b8a482; --key:#2e251c; --keyline:#6a5840; --edge:#000000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#1d1712; --ink:#eadcc0; --soft:#b8a482; --key:#2e251c; --keyline:#6a5840; --edge:#000000;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{
+  background:var(--page); color:var(--ink);
+  font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:18px; padding:16px;
+}
+#stage{width:100%; display:flex; justify-content:center}
+canvas{
+  display:block; image-rendering:pixelated; image-rendering:crisp-edges;
+  background:#ead9b0; border:3px solid var(--edge); outline:none;
+}
+canvas:focus-visible{border-color:#a8281e}
+.legend{max-width:660px; font-size:15px; line-height:1.65; color:var(--soft); text-align:center}
+.legend p{margin:0 0 6px}
+.legend i{color:var(--ink)}
+kbd{
+  font-family:inherit; font-size:13px; color:var(--ink);
+  background:var(--key); border:1px solid var(--keyline); border-bottom-width:2px;
+  border-radius:3px; padding:0 5px;
+}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" width="320" height="180" tabindex="0" aria-label="Knightly Conduct game"></canvas></div>
+<div class="legend">
+  <p>Move with <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Cut with <kbd>J</kbd> (press again to chain <i>fendente</i>, <i>sottano</i>, <i>mezzano</i>), thrust with <kbd>K</kbd> for a <i>punta</i>, and hold <kbd>L</kbd> for <i>posta di finestra</i>.</p>
+  <p>Tap <kbd>L</kbd> just as a blow falls to beat it aside, which leaves the attacker open for a double-damage strike. Timing it against a peasant’s wild <i>colpo di villano</i> is Fiore’s own remedy. <kbd>P</kbd> pauses, <kbd>M</kbd> mutes, a gamepad works too. Click the game if keys don’t respond.</p>
+</div>
+<script>
+(()=>{
+'use strict';
+const W=320,H=180,GMIN=112,GMAX=170;
+const INK='#2a1c10',RED='#a8281e',BLUE='#2a4a8a',GOLD='#c8961e',HALO='#f4ead0',PARCH='#ead9b0';
+const cv=document.getElementById('game');
+const mainCtx=cv.getContext('2d');
+let ctx=mainCtx;
+ctx.imageSmoothingEnabled=false;
+
+function fit(){
+  const stage=document.getElementById('stage');
+  const aw=stage.clientWidth||W, ah=Math.max(H,(window.innerHeight||600)-190);
+  let s=Math.min(aw/W,ah/H); s=s>=1?Math.floor(s):s;
+  cv.style.width=(W*s)+'px'; cv.style.height=(H*s)+'px';
+}
+window.addEventListener('resize',fit); fit();
+cv.addEventListener('pointerdown',()=>{cv.focus();initAudio();});
+
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
+const easeOut=k=>{k=clamp(k,0,1);return 1-(1-k)*(1-k);};
+const rnd=()=>Math.random();
+
+/* ---------- drawing helpers ---------- */
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
+function line(x0,y0,x1,y1,c){
+  ctx.fillStyle=c;const dx=x1-x0,dy=y1-y0;const n=Math.max(Math.abs(dx),Math.abs(dy))|0;
+  for(let i=0;i<=n;i++){const t=n?i/n:0;ctx.fillRect(Math.round(x0+dx*t),Math.round(y0+dy*t),1,1);}
+}
+const FONT={A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57755',N:'65555',O:'25552',P:'65644',Q:'25573',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247','0':'75557','1':'26227','2':'61247','3':'61216','4':'55711','5':'74616','6':'34757','7':'71222','8':'75757','9':'75711','.':'00002',',':'00024','!':'22202','?':'61202',':':'02020','-':'00700',"'":'22000','(':'24442',')':'42224','/':'11244','+':'02720'};
+function textW(s,sc){return s.length*4*sc-sc;}
+function text(s,x,y,col,sc=1,align='left'){
+  s=String(s).toUpperCase();const w=textW(s,sc);
+  if(align==='center')x-=Math.floor(w/2);else if(align==='right')x-=w;
+  ctx.fillStyle=col;
+  for(let i=0;i<s.length;i++){const g=FONT[s[i]];if(!g)continue;
+    for(let r=0;r<5;r++){const b=+g[r];for(let c=0;c<3;c++)if(b&(4>>c))ctx.fillRect(Math.round(x+(i*4+c)*sc),Math.round(y+r*sc),sc,sc);}}
+}
+// ink text with a pale parchment halo so it reads over scenery and figures
+function textS(s,x,y,col,sc=1,align='left'){
+  for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]])text(s,x+dx,y+dy,HALO,sc,align);
+  text(s,x,y,col,sc,align);
+}
+
+/* ---------- audio ---------- */
+let AC=null,noiseBuf=null,muted=false;
+function initAudio(){
+  if(AC)return;
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();
+    noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }catch(e){AC=null;}
+}
+function tone(freq,dur,type='square',vol=0.06,slide=0){
+  if(!AC||muted)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*slide),t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur);}catch(e){}
+}
+function noise(dur,vol=0.08,freq=2000){
+  if(!AC||muted)return;try{const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+  s.buffer=noiseBuf;f.type='bandpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+dur);}catch(e){}
+}
+const later=(fn,ms)=>setTimeout(fn,ms);
+const SFX={
+  swing:()=>noise(0.12,0.07,3200),
+  whoosh:()=>noise(0.1,0.035,1600),
+  hit:()=>{noise(0.14,0.18,900);tone(150,0.1,'square',0.06,0.5);},
+  block:()=>{tone(900,0.07,'square',0.045);tone(1350,0.05,'square',0.03);},
+  parry:()=>{tone(700,0.07,'square',0.06);later(()=>tone(1400,0.16,'square',0.06),60);},
+  hurt:()=>tone(240,0.22,'sawtooth',0.07,0.4),
+  throwr:()=>noise(0.08,0.05,1300),
+  thud:()=>noise(0.08,0.06,400),
+  die:()=>tone(320,0.35,'triangle',0.08,0.3),
+  wave:()=>[392,523,659].forEach((f,i)=>later(()=>tone(f,0.14,'square',0.045),i*110)),
+  win:()=>[523,659,784,1047].forEach((f,i)=>later(()=>tone(f,0.2,'square',0.05),i*140)),
+};
+
+/* ---------- background: a manuscript page ---------- */
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;
+(function buildBG(){
+  const g=bg.getContext('2d');let seed=4321;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);};
+  const ln=(x0,y0,x1,y1,c)=>{const dx=x1-x0,dy=y1-y0,n=Math.max(Math.abs(dx),Math.abs(dy))|0;for(let i=0;i<=n;i++){const t=n?i/n:0;r(x0+dx*t,y0+dy*t,1,1,c);}};
+  const SCEN='#7a6040',LIGHT='#a88c62',HATCH='#cdb88c';
+  r(0,0,W,H,PARCH);
+  for(let i=0;i<1600;i++)r(R()*W,R()*H,1,1,R()<0.5?'#dfcc9e':'#f2e6c6');
+  // faint ruling lines like a scribe's page
+  for(let y=10;y<96;y+=9)for(let x=12;x<W-12;x++)if(R()<0.8)r(x,y,1,1,'#e0cda2');
+  // gilded sun with inked rays
+  const sx=252,sy=36;
+  for(let dy=-7;dy<=7;dy++){const w=Math.round(Math.sqrt(49-dy*dy)*2);r(sx-w/2,sy+dy,w,1,'#e2b850');}
+  for(let a=0;a<360;a+=5){const t=a*Math.PI/180;r(sx+Math.cos(t)*8,sy+Math.sin(t)*8,1,1,SCEN);}
+  for(let k=0;k<12;k++){const t=k*Math.PI/6;ln(sx+Math.cos(t)*10,sy+Math.sin(t)*10,sx+Math.cos(t)*14,sy+Math.sin(t)*14,LIGHT);}
+  // birds
+  for(const[bx,by]of[[110,26],[122,20],[134,30],[190,18]]){r(bx-2,by-1,1,1,SCEN);r(bx-1,by,1,1,SCEN);r(bx,by-1,1,1,SCEN);r(bx+1,by-2,1,1,SCEN);}
+  // far hills: outline only, sparse hatching
+  const far=x=>Math.round(72+Math.sin(x*0.025)*6+Math.sin(x*0.07+1)*3);
+  for(let x=0;x<W;x++){r(x,far(x),1,1,LIGHT);if(x%6===0){r(x,far(x)+3,1,1,HATCH);r(x+1,far(x)+4,1,1,HATCH);}}
+  // the castle on the hill, where the taxes go
+  const box=(x,y,w,h)=>{r(x,y,w,h,'#efe0ba');ln(x,y,x+w-1,y,SCEN);ln(x,y+h-1,x+w-1,y+h-1,SCEN);ln(x,y,x,y+h-1,SCEN);ln(x+w-1,y,x+w-1,y+h-1,SCEN);};
+  box(58,61,28,15);box(48,48,10,28);box(84,54,9,22);box(68,54,7,8);
+  for(let x=48;x<58;x+=3)r(x,46,2,2,SCEN);for(let x=84;x<93;x+=3)r(x,52,2,2,SCEN);for(let x=59;x<86;x+=4)r(x,59,2,2,SCEN);
+  r(51,52,2,4,INK);r(87,58,2,3,INK);r(70,57,2,3,INK);r(62,70,4,6,INK);
+  ln(53,36,53,46,SCEN);r(54,36,5,1,RED);r(54,37,4,1,RED);r(54,38,2,1,RED);
+  // near hills with a pale green wash
+  const near=x=>Math.round(87+Math.sin(x*0.04+2)*4+Math.sin(x*0.11)*2);
+  for(let x=0;x<W;x++){const h=near(x);r(x,h,1,106-h,'#d8d4a4');r(x,h,1,1,SCEN);if(x%4===0)r(x+1,h+3,1,1,'#bcb482');}
+  // village huts in line and wash
+  function hut(x,w,h,rh){
+    const base=104;box(x,base-h,w,h);
+    ln(x+(w>>1),base-h,x+(w>>1),base-1,LIGHT);
+    r(x+(w>>1)-2,base-7,4,7,'#5a4028');r(x+3,base-h+3,3,3,'#e0b040');ln(x+2,base-h+2,x+6,base-h+2,SCEN);
+    for(let i=0;i<rh;i++){const rw=Math.round((w+6)*(i+1)/rh),lx=x+w/2-rw/2;r(lx,base-h-rh+i,rw,1,'#d8b878');r(lx,base-h-rh+i,1,1,SCEN);r(lx+rw-1,base-h-rh+i,1,1,SCEN);
+      for(let k=(i%3);k<rw-1;k+=3)r(lx+k,base-h-rh+i,1,1,'#a88850');}
+    r(x+w/2,base-h-rh-1,1,1,SCEN);ln(x-3,base-h,x+w+2,base-h,SCEN);
+  }
+  hut(16,22,13,10);hut(132,26,14,11);hut(194,20,12,9);hut(262,28,15,12);
+  // smoke curl
+  for(let i=0;i<10;i++)r(279+Math.round(Math.sin(i*0.8)*2),76-i*2,1,1,LIGHT);
+  // fence
+  for(let x=4;x<W;x+=12)ln(x,99,x,106,SCEN);ln(0,101,W,101,LIGHT);
+  // the ground: darker parchment with ink hatching that thickens toward the viewer
+  r(0,106,W,74,'#e2cfa2');ln(0,106,W,106,SCEN);
+  for(let x=0;x<W;x+=2)if(R()<0.6)ln(x,107,x+(R()<0.5?-1:1),109+(R()*2|0),'#8a9a58');
+  for(let y=112;y<H;y+=3){const d=0.12+(y-112)/(H-112)*0.45;for(let x=0;x<W;x+=4)if(R()<d)ln(x,y,x+2+(R()*2|0),y,HATCH);}
+  for(let x=0;x<W;x+=5){r(x,134,3,1,'#c8b282');r(x+2,152,3,1,'#c8b282');}
+  for(let y=168;y<H;y++)for(let x=(y%2);x<W;x+=2)r(x,y,1,1,'#d6c08e');
+  // rubricated frame
+  ln(1,1,W-2,1,RED);ln(1,H-2,W-2,H-2,RED);ln(1,1,1,H-2,RED);ln(W-2,1,W-2,H-2,RED);
+})();
+
+/* ---------- sprite buffers for ink outlines ---------- */
+const SW=96,SH=84,OX=48,OY=70;
+const SPR=document.createElement('canvas');SPR.width=SW;SPR.height=SH;const sctx=SPR.getContext('2d');
+const OUT=document.createElement('canvas');OUT.width=SW;OUT.height=SH;const octx=OUT.getContext('2d');
+
+/* ---------- data: Fiore's strikes ---------- */
+const PATK={
+  fendente:{name:'FENDENTE',wind:9,act:5,rec:13,reach:30,depth:9,dmg:3,kb:3.2,launch:0,pose:[0,-140,45],next:'sottano'},
+  sottano:{name:'SOTTANO',wind:6,act:5,rec:12,reach:28,depth:9,dmg:2,kb:1.4,launch:2.4,pose:[0,75,-110],next:'mezzano'},
+  mezzano:{name:'MEZZANO',wind:8,act:6,rec:18,reach:33,depth:11,dmg:3.5,kb:4.6,launch:1.2,pose:[0,-175,10],next:null,heavy:true},
+  punta:{name:'PUNTA',wind:5,act:5,rec:11,reach:41,depth:6,dmg:1.6,kb:1.8,launch:0,pose:[0,-6,-2],thrust:true}
+};
+const ETYPES={
+  stick:{hp:3,speed:0.55,reach:21,depth:7,wind:30,act:6,rec:24,dmg:1,kb:2.2,pose:[0,-165,45]},
+  fork:{hp:4,speed:0.45,reach:38,depth:6,wind:30,act:7,rec:26,dmg:1.5,kb:2.4,pose:[0,-10,-6],thrust:true},
+  rock:{hp:2,speed:0.6,ranged:true},
+  boss:{hp:30,speed:0.85}
+};
+const BATK={
+  fendente:{name:'FENDENTE',wind:16,act:6,rec:22,reach:32,depth:8,dmg:2,kb:3,pose:[0,-140,45]},
+  mezzano:{name:'MEZZANO',wind:13,act:6,rec:26,reach:34,depth:10,dmg:2.5,kb:4,pose:[0,-175,10]},
+  punta:{name:'PUNTA',wind:11,act:5,rec:20,reach:42,depth:6,dmg:1.5,kb:2,pose:[0,-6,-2],thrust:true}
+};
+// manuscript washes: muted, flat colours; the scholar's and master's steel is silver (as in the Morgan copy)
+const LOOK={
+  player:{skin:'#efc8a0',body:'#5f7fa8',sleeve:'#4f6f98',hoseB:'#e2d6b8',hoseF:'#a8383a',boots:INK,belt:'#3a2a18',trim:GOLD,hair:'#6a4020',weapon:'sword',garter:true},
+  boss:{skin:'#e8c098',body:'#8e2a2a',sleeve:'#7a2424',hoseB:'#3a3038',hoseF:'#c8a040',boots:INK,belt:'#2a1c10',trim:GOLD,hair:'#2a1c10',weapon:'sword',garter:true,crown:true,beard:true},
+  stick:{skin:'#d8a878',body:'#a0804e',hem:'#7a5e36',sleeve:'#8e6e42',pants:'#8a6a48',boots:'#4a3420',belt:'#4a3420',cap:'#6e5a3a',weapon:'stick',tunic:true},
+  rock:{skin:'#e0b080',body:'#7e8a5a',hem:'#5e6a3e',sleeve:'#6c784c',pants:'#8a7458',boots:'#4a3420',belt:'#4a3420',weapon:'rock',tunic:true},
+  fork:{skin:'#d0a070',body:'#8a6a7a',hem:'#6a4c5c',sleeve:'#76586a',pants:'#6e5a46',boots:'#3a2a1a',belt:'#3a2a1a',hood:'#5e4a56',weapon:'fork',tunic:true}
+};
+const WAVES=[
+  {title:'I. THE COLPO DI VILLANO',sub:'PEASANTS SWING WILD. TAP BLOCK AS THE BLOW FALLS TO REMEDY IT.',spawn:['stick','stick','stick']},
+  {title:'II. PEASANT ARTILLERY',sub:'ROCKS. HOLD POSTA DI FINESTRA TO DEFLECT THEM.',spawn:['stick','rock','stick','stick','rock']},
+  {title:'III. PITCHFORKS',sub:'THEY OUTREACH YOUR CUTS. THE PUNTA OUTREACHES THEM.',spawn:['stick','fork','rock','fork','stick','rock']},
+  {title:'CONTE GABELLA, MASTER',sub:'A CROWNED MASTER DISPUTES YOUR RIGHT TO TAX THIS VILLAGE',spawn:['boss'],boss:true}
+];
+const QUIPS=['TAX COLLECTED','CHIVALRY!','NOBLESSE OBLIGE','FEUDALISM WORKS','THE MANOR THANKS YOU','A GLORIOUS DEED, SAYS THE CHRONICLE','HE HAD IT COMING. PROBABLY.','FOR GOD AND RENT','THE ART IS NOT FOR VILLANI'];
+
+/* ---------- state ---------- */
+let player=null,ents=[],projs=[],parts=[],popups=[],trails=[];
+const game={state:'title',timer:0,hitstop:0,shake:0,wave:0,queue:[],spawnT:0,clearT:0,banner:null,bannerT:0,boss:null,kills:0,spawnSide:0,endT:0,paused:false,crowned:false};
+
+function makePlayer(){return{kind:'player',type:'player',x:70,y:142,z:0,vx:0,vz:0,face:1,hp:12,maxhp:12,st:'idle',t:0,atk:null,buffer:null,bufT:0,inv:0,flash:0,parryT:0,riposte:0,stunDur:0,walkT:0,moving:false,seed:0};}
+
+/* ---------- input ---------- */
+const keys={},pressed={};let padPrev={};
+window.addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(!keys[e.code])pressed[e.code]=true;keys[e.code]=true;initAudio();
+});
+window.addEventListener('keyup',e=>{keys[e.code]=false;});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+function readInput(){
+  let mx=0,my=0;
+  if(keys.ArrowLeft||keys.KeyA)mx-=1;if(keys.ArrowRight||keys.KeyD)mx+=1;
+  if(keys.ArrowUp||keys.KeyW)my-=1;if(keys.ArrowDown||keys.KeyS)my+=1;
+  const P=k=>!!pressed[k];
+  let cut=P('KeyJ')||P('KeyZ'),thrust=P('KeyK')||P('KeyX');
+  let blockHeld=!!(keys.KeyL||keys.KeyC),blockPressed=P('KeyL')||P('KeyC');
+  let start=P('Enter')||P('Space'),pause=P('KeyP')||P('Escape'),mute=P('KeyM');
+  let pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
+  let gp=null;for(const p of pads||[])if(p){gp=p;break;}
+  if(gp){
+    const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),edge=i=>b(i)&&!padPrev[i];
+    const ax=gp.axes[0]||0,ay=gp.axes[1]||0;
+    if(Math.abs(ax)>0.35)mx+=Math.sign(ax);if(Math.abs(ay)>0.35)my+=Math.sign(ay);
+    if(b(14))mx-=1;if(b(15))mx+=1;if(b(12))my-=1;if(b(13))my+=1;
+    cut=cut||edge(0);thrust=thrust||edge(2);blockHeld=blockHeld||b(1)||b(4)||b(5);blockPressed=blockPressed||edge(1)||edge(4)||edge(5);
+    start=start||edge(9)||(game.state!=='play'&&edge(0));pause=pause||(game.state==='play'&&edge(9));
+    for(let i=0;i<gp.buttons.length;i++)padPrev[i]=b(i);
+  }
+  for(const k in pressed)delete pressed[k];
+  return{mx:clamp(mx,-1,1),my:clamp(my,-1,1),cut,thrust,blockHeld,blockPressed,start,pause,mute};
+}
+const NO_INPUT={mx:0,my:0,cut:false,thrust:false,blockHeld:false,blockPressed:false};
+
+/* ---------- effects ---------- */
+function sparks(x,y,n,col){for(let i=0;i<n;i++)parts.push({x,y,vx:(rnd()-0.5)*3.2,vy:-rnd()*2.4,g:0.16,life:12+rnd()*10,col:i%3===0?INK:col,s:1});}
+function dust(x,y){for(let i=0;i<6;i++)parts.push({x:x+(rnd()-0.5)*10,y,vx:(rnd()-0.5)*0.8,vy:-rnd()*0.4,g:0,life:18,col:'#b8a070',s:2});}
+function popup(txt,x,y,col,sc=1,life=50){popups.push({txt,x,y,col,sc,life,t:0});}
+function updateFX(){
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.life--;}parts=parts.filter(p=>p.life>0);
+  for(const p of popups){p.t++;p.y-=0.3;}popups=popups.filter(p=>p.t<p.life);
+}
+
+/* ---------- physics ---------- */
+function physics(e){
+  e.x+=e.vx;
+  if(e.z>0||e.vz>0){e.z+=e.vz;e.vz-=0.25;e.vx*=0.98;
+    if(e.z<=0){e.z=0;if(e.vz<-1.8){dust(e.x,e.y);if(e.kind!=='player')SFX.thud();}e.vz=0;}}
+  else e.vx*=0.8;
+  if(Math.abs(e.vx)<0.05)e.vx=0;
+  e.y=clamp(e.y,GMIN,GMAX);
+  e.x=e.kind==='player'?clamp(e.x,8,W-8):clamp(e.x,-30,W+30);
+}
+
+/* ---------- combat ---------- */
+function tryHitPlayer(src,dmg,kb,isProj){
+  const p=player;
+  if(p.st==='dead'||p.inv>0)return'miss';
+  const front=(src.x-p.x)*p.face>=-2;
+  if(p.st==='block'&&front){
+    if(!isProj&&p.parryT>0){
+      SFX.parry();game.hitstop=10;sparks(p.x+p.face*10,p.y-20,12,GOLD);
+      const villano=src.type==='stick';
+      popup(villano?'COLPO DI VILLANO REMEDIED!':'REBATTERE!',p.x,p.y-38,BLUE,1,70);
+      src.st='stun';src.t=0;src.stunDur=src.type==='boss'?60:(villano?95:75);src.atk=null;src.vx=p.face*1.5;
+      p.riposte=100;p.parryT=0;return'parry';
+    }
+    SFX.block();game.hitstop=3;sparks(p.x+p.face*9,p.y-20,5,GOLD);p.vx=-p.face*(isProj?0.8:1.6);
+    return'block';
+  }
+  p.hp=Math.max(0,p.hp-dmg);p.flash=6;p.atk=null;
+  const dir=src.x<p.x?1:-1;p.vx=dir*kb;game.shake=8;game.hitstop=5;
+  sparks(p.x,p.y-18,6,RED);SFX.hurt();
+  if(p.hp<=0){p.st='dead';p.t=0;p.vz=2.6;p.z=0.01;p.vx=dir*2.5;SFX.die();}
+  else{p.st='hurt';p.t=0;p.inv=50;}
+  return'hit';
+}
+function damage(e,amt,dir,kb,launch,heavy){
+  const boss=e.type==='boss';
+  e.hp-=amt;e.flash=6;e.atk=null;
+  if(boss){kb*=0.45;launch=0;}
+  e.vx=dir*kb;
+  if(launch>0){e.vz=launch;e.z=Math.max(e.z,0.01);}
+  if(e.hp<=0){e.st='dead';e.t=0;e.vz=boss?2:2.6;e.vx=dir*(kb+1.2);e.z=Math.max(e.z,0.01);onDeath(e);}
+  else{e.st='hurt';e.t=0;e.hurtDur=boss?12:(heavy?26:18);if(boss&&e.bcd<=0&&rnd()<0.45)e.blockNext=true;}
+}
+function onDeath(e){
+  SFX.die();
+  if(e.type==='boss'){popup('CONTE GABELLA YIELDS!',e.x,e.y-42,RED,1,120);game.shake=12;return;}
+  game.kills++;
+  if(rnd()<0.45)popup(QUIPS[(rnd()*QUIPS.length)|0],e.x,e.y-32,INK,1,70);
+}
+function hitEnemy(e,A,ripo){
+  const p=player;
+  if(e.type==='boss'&&e.st==='block'&&(p.x-e.x)*e.face>=-2){
+    SFX.parry();game.hitstop=8;sparks(e.x+e.face*9,e.y-20,10,GOLD);
+    popup('THE MASTER BEATS IT ASIDE!',e.x,e.y-38,RED,1,60);
+    p.st='stun';p.t=0;p.stunDur=30;p.atk=null;p.vx=-p.face*2;
+    e.st='idle';e.t=0;e.cd=0;e.bcd=40;return false;
+  }
+  const heavy=!!(A.heavy||ripo);
+  damage(e,A.dmg*(ripo?2:1),p.face,A.kb*(ripo?1.3:1),A.launch||0,heavy);
+  SFX.hit();game.hitstop=heavy?7:4;game.shake=Math.max(game.shake,heavy?6:3);
+  sparks(e.x-p.face*2,e.y-e.z-18,7,GOLD);
+  return true;
+}
+
+/* ---------- player ---------- */
+function startPlayerAttack(key){
+  const p=player,A=PATK[key],ripo=p.riposte>0;
+  p.st='attack';p.t=0;p.atk={def:A,hit:new Set(),ripo};p.riposte=0;
+  popup(ripo?A.name+' X2':A.name,p.x,p.y-40,ripo?RED:BLUE,1,40);
+}
+function updatePlayer(inp){
+  const p=player;p.t++;
+  if(p.inv>0)p.inv--;if(p.flash>0)p.flash--;if(p.parryT>0)p.parryT--;if(p.riposte>0)p.riposte--;
+  if(inp.cut){p.buffer='cut';p.bufT=10;}else if(inp.thrust){p.buffer='thrust';p.bufT=10;}
+  else if(p.bufT>0&&--p.bufT===0)p.buffer=null;
+  p.moving=false;
+  switch(p.st){
+    case'dead':break;
+    case'hurt':if(p.t>=18){p.st='idle';p.t=0;}break;
+    case'stun':if(p.t>=p.stunDur){p.st='idle';p.t=0;}break;
+    case'block':if(!inp.blockHeld){p.st='idle';p.t=0;}break;
+    case'attack':{
+      const a=p.atk,A=a.def,t=p.t;
+      if(t===A.wind+1)SFX.swing();
+      if(t>A.wind&&t<=A.wind+A.act){
+        p.x+=p.face*0.6;
+        for(const e of ents){
+          if(e.st==='dead'||a.hit.has(e))continue;
+          const dx=(e.x-p.x)*p.face,dy=Math.abs(e.y-p.y);
+          if(dy<=A.depth&&dx>=-4&&dx<=A.reach&&e.z<24){a.hit.add(e);hitEnemy(e,A,a.ripo);if(p.st!=='attack')break;}
+        }
+      }
+      if(p.st!=='attack')break;
+      if(t>=A.wind+A.act&&p.buffer==='cut'&&A.next){p.buffer=null;p.bufT=0;startPlayerAttack(A.next);break;}
+      if(t>=A.wind+A.act+A.rec){p.st='idle';p.t=0;p.atk=null;}
+      break;
+    }
+    default:
+      if(inp.blockHeld||inp.blockPressed){p.st='block';p.t=0;if(inp.blockPressed)p.parryT=10;break;}
+      if(p.buffer){const k=p.buffer==='cut'?'fendente':'punta';p.buffer=null;p.bufT=0;startPlayerAttack(k);break;}
+      if(inp.mx||inp.my){p.x+=inp.mx*1.3;p.y+=inp.my*0.9;if(inp.mx)p.face=inp.mx;p.moving=true;p.walkT++;}
+  }
+  physics(p);
+}
+
+/* ---------- enemies ---------- */
+function spawnEnemy(type){
+  const D=ETYPES[type],left=type==='boss'?false:(game.spawnSide++%2===0);
+  const e={kind:type==='boss'?'boss':'enemy',type,x:left?-14:W+14,y:GMIN+6+rnd()*(GMAX-GMIN-10),z:0,vx:0,vz:0,face:left?1:-1,
+    hp:D.hp,maxhp:D.hp,st:'idle',t:0,cd:50+rnd()*60,bcd:0,flash:0,walkT:0,moving:false,laneOff:(rnd()-0.5)*28,hold:rnd()*35,
+    hurtDur:16,stunDur:0,seed:rnd()*100,wantDist:36,atk:null,blockNext:false,engaged:false};
+  if(type==='boss'){e.y=(GMIN+GMAX)/2;game.boss=e;popup('THIS VILLAGE PAYS ITS TAXES TO ME!',W-80,e.y-46,RED,1,140);}
+  ents.push(e);
+}
+function moveToward(e,tx,ty,spd){
+  const mx=tx-e.x,my=ty-e.y,d=Math.hypot(mx,my);
+  if(d>2){e.x+=mx/d*spd;e.y+=my/d*spd*0.7;e.moving=true;e.walkT++;}
+}
+function meleeAI(e){
+  const D=ETYPES[e.type],p=player;
+  if(e.st==='attack'){
+    const t=e.t;
+    if(t===D.wind+1)SFX.whoosh();
+    if(t>D.wind&&t<=D.wind+D.act&&!e.didHit){
+      const dx=(p.x-e.x)*e.face,dy=Math.abs(p.y-e.y);
+      if(dy<=D.depth&&dx>=-2&&dx<=D.reach&&p.z<14){e.didHit=true;tryHitPlayer(e,D.dmg,D.kb,false);}
+    }
+    if(e.st==='attack'&&t>=D.wind+D.act+D.rec){e.st='idle';e.t=0;e.atk=null;e.cd=60+rnd()*80;}
+    return;
+  }
+  const dx=p.x-e.x,dy=p.y-e.y;
+  if(Math.abs(dx)>2)e.face=dx>=0?1:-1;
+  if(p.st==='dead')return;
+  const side=e.x<p.x?-1:1;
+  let tx,ty;
+  if(e.engaged){tx=p.x+side*D.reach*0.75;ty=p.y+e.laneOff*0.2;}
+  else{tx=p.x+side*(70+e.hold);ty=p.y+e.laneOff;}
+  moveToward(e,tx,ty,D.speed);
+  if(e.engaged&&e.cd<=0&&Math.abs(dy)<=D.depth-1&&Math.abs(dx)<=D.reach&&Math.abs(dx)>=6&&e.x>0&&e.x<W){
+    e.st='attack';e.t=0;e.didHit=false;e.face=dx>=0?1:-1;e.atk={def:D};
+  }
+}
+function throwerAI(e){
+  const p=player;
+  if(e.st==='throw'){
+    if(e.t===20){
+      const T=36,ox=e.x+e.face*6;
+      projs.push({x:ox,y:e.y,z:20,vx:(p.x-ox)/T,vy:(p.y-e.y)/T,vz:1.11,t:0,dead:false,harmless:false});SFX.throwr();
+    }
+    if(e.t>=36){e.st='idle';e.t=0;e.cd=100+rnd()*80;}
+    return;
+  }
+  const dx=p.x-e.x,dy=p.y-e.y;
+  if(Math.abs(dx)>2)e.face=dx>=0?1:-1;
+  if(p.st==='dead')return;
+  const side=e.x<p.x?-1:1;let tx=p.x+side*95;
+  if(tx<14||tx>W-14)tx=p.x-side*95;tx=clamp(tx,14,W-14);
+  moveToward(e,tx,p.y+e.laneOff*0.15,ETYPES.rock.speed);
+  if(e.cd<=0&&Math.abs(dy)<6&&Math.abs(dx)>50&&Math.abs(dx)<150&&e.x>4&&e.x<W-4){e.st='throw';e.t=0;e.face=dx>=0?1:-1;}
+}
+function bossAI(e){
+  const p=player,dx=p.x-e.x,dy=p.y-e.y,adx=Math.abs(dx);
+  if(e.bcd>0)e.bcd--;
+  if(e.st==='attack'){
+    const A=e.atk.def,t=e.t;
+    if(t===A.wind+1)SFX.swing();
+    if(t>A.wind&&t<=A.wind+A.act){
+      e.x+=e.face*0.5;
+      if(!e.atk.hit){const ddx=(p.x-e.x)*e.face;
+        if(Math.abs(dy)<=A.depth&&ddx>=-4&&ddx<=A.reach&&p.z<14){e.atk.hit=true;tryHitPlayer(e,A.dmg,A.kb,false);}}
+    }
+    if(e.st==='attack'&&t>=A.wind+A.act+A.rec){e.st='idle';e.t=0;e.atk=null;e.cd=30+rnd()*50;}
+    return;
+  }
+  if(e.st==='block'){e.face=dx>=0?1:-1;if(e.t>=e.blockDur){e.st='idle';e.t=0;e.bcd=50;}return;}
+  e.face=dx>=0?1:-1;
+  if(p.st==='dead')return;
+  if(e.blockNext){e.blockNext=false;e.st='block';e.t=0;e.blockDur=40;return;}
+  if(p.st==='attack'&&p.atk&&p.t<p.atk.def.wind&&adx<50&&Math.abs(dy)<12&&e.bcd<=0&&rnd()<(e.hp<e.maxhp/2?0.08:0.05)){
+    e.st='block';e.t=0;e.blockDur=26;return;
+  }
+  if(game.timer%90===0)e.wantDist=28+rnd()*26;
+  const side=e.x<p.x?-1:1;let tx=p.x+side*e.wantDist;
+  if(tx<12||tx>W-12)tx=p.x-side*e.wantDist;
+  moveToward(e,clamp(tx,12,W-12),p.y,ETYPES.boss.speed);
+  if(e.cd<=0&&Math.abs(dy)<6&&adx<46&&adx>8){
+    const k=adx>36?'punta':['fendente','mezzano','punta'][(rnd()*3)|0];
+    e.st='attack';e.t=0;e.atk={def:BATK[k],hit:false};
+    popup(BATK[k].name,e.x,e.y-40,RED,1,40);
+  }
+}
+function updateEnemies(){
+  const p=player;
+  const melee=ents.filter(e=>e.st!=='dead'&&(e.type==='stick'||e.type==='fork'))
+    .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+  melee.forEach((e,i)=>e.engaged=i<2);
+  for(const e of ents){
+    e.t++;if(e.flash>0)e.flash--;if(e.cd>0)e.cd--;e.moving=false;
+    if(e.st==='dead'){physics(e);if(e.z===0&&e.t>100)e.remove=true;continue;}
+    if(e.st==='hurt'){if(e.t>=e.hurtDur){e.st='idle';e.t=0;}}
+    else if(e.st==='stun'){if(e.t>=e.stunDur){e.st='idle';e.t=0;}}
+    else if(e.type==='boss')bossAI(e);
+    else if(e.type==='rock')throwerAI(e);
+    else meleeAI(e);
+    physics(e);
+  }
+  for(let i=0;i<ents.length;i++)for(let j=i+1;j<ents.length;j++){
+    const a=ents[i],b=ents[j];if(a.st==='dead'||b.st==='dead')continue;
+    const dx=b.x-a.x,dy=b.y-a.y;
+    if(Math.abs(dx)<10&&Math.abs(dy)<6){const push=(10-Math.abs(dx))*0.08*(dx>=0?1:-1)||0.3;a.x-=push;b.x+=push;}
+  }
+  ents=ents.filter(e=>!e.remove);
+}
+function updateProjs(){
+  const p=player;
+  for(const r of projs){
+    r.x+=r.vx;r.y+=r.vy;r.z+=r.vz;r.vz-=0.08;r.t++;
+    if(!r.harmless&&Math.abs(r.x-p.x)<5&&Math.abs(r.y-p.y)<5&&r.z>2&&r.z<26){
+      const res=tryHitPlayer(r,1,1.5,true);
+      if(res==='block'){r.harmless=true;r.vx*=-0.5;r.vy=0;r.vz=1.4;}
+      else if(res==='hit')r.dead=true;
+    }
+    if(r.z<=0){r.dead=true;dust(r.x,r.y);}
+  }
+  projs=projs.filter(r=>!r.dead);
+}
+
+/* ---------- waves ---------- */
+function startWave(i){
+  game.wave=i;game.queue=[...WAVES[i].spawn];game.spawnT=70;game.clearT=0;game.banner=WAVES[i];game.bannerT=180;SFX.wave();
+}
+function updateWaves(){
+  if(game.bannerT>0)game.bannerT--;
+  if(game.queue.length){if(--game.spawnT<=0){spawnEnemy(game.queue.shift());game.spawnT=50;}return;}
+  if(ents.some(e=>e.st!=='dead'))return;
+  if(++game.clearT<90)return;
+  if(game.wave+1<WAVES.length)startWave(game.wave+1);
+  else{game.state='victory';game.endT=0;game.crowned=true;SFX.win();}
+}
+function startGame(){
+  player=makePlayer();ents=[];projs=[];parts=[];popups=[];
+  Object.assign(game,{state:'play',kills:0,boss:null,hitstop:0,shake:0,spawnSide:0,paused:false,endT:0,crowned:false});
+  startWave(0);
+}
+
+/* ---------- tick ---------- */
+function tick(){
+  const inp=readInput();
+  game.timer++;
+  if(inp.mute)muted=!muted;
+  if(game.state==='title'){if(inp.start)startGame();updateFX();return;}
+  if(game.state==='gameover'||game.state==='victory'){
+    game.endT++;if(inp.start&&game.endT>40){startGame();return;}
+  }
+  if(game.state==='play'&&inp.pause)game.paused=!game.paused;
+  if(game.paused)return;
+  if(game.hitstop>0){game.hitstop--;return;}
+  if(game.shake>0)game.shake--;
+  updatePlayer(game.state==='play'?inp:NO_INPUT);
+  updateEnemies();updateProjs();updateFX();
+  if(game.state==='play'){
+    updateWaves();
+    if(player.st==='dead'&&player.t>100){game.state='gameover';game.endT=0;}
+  }
+}
+
+/* ---------- figures ---------- */
+function restAngle(e){
+  if(e.kind==='player'||e.type==='boss')return -25+Math.sin((game.timer+e.seed)/22)*2;
+  if(e.type==='stick')return -55;if(e.type==='fork')return -8;return 65;
+}
+function attackPose(A,t,rest){
+  const p=A.pose;let a,ext=0,trail=false;
+  if(t<=A.wind){const k=ease(t/A.wind);a=lerp(rest,p[1],k);if(A.thrust)ext=-5*k;}
+  else if(t<=A.wind+A.act){const k=easeOut((t-A.wind)/A.act);a=lerp(p[1],p[2],k);if(A.thrust)ext=-5+15*k;else trail=true;}
+  else{const k=ease((t-A.wind-A.act)/A.rec);a=lerp(p[2],rest,k);if(A.thrust)ext=10*(1-k);}
+  return{a,ext,trail};
+}
+function poseOf(e,t){
+  const rest=restAngle(e);
+  if(e.st==='attack'&&e.atk)return attackPose(e.atk.def,t,rest);
+  if(e.st==='throw'){if(t<20)return{a:lerp(65,-140,ease(t/20)),ext:0,rock:true};if(t<26)return{a:lerp(-140,10,(t-20)/6),ext:2};return{a:lerp(10,65,ease((t-26)/10)),ext:0};}
+  if(e.st==='block')return{a:-82,ext:1};
+  if(e.st==='hurt')return{a:rest+40,ext:-2};
+  if(e.st==='stun')return{a:70,ext:-2};
+  if(e.st==='dead')return{a:80,ext:-2};
+  return{a:rest,ext:0,rock:e.type==='rock'&&e.cd<70};
+}
+function drawWeapon(e,fx,ty,L,C){
+  const f=e.face,P=poseOf(e,e.t),sx=fx+f,sy=ty+2;
+  const handOf=Q=>{const aa=(Q.a*0.45+35)*Math.PI/180;return[sx+f*(Math.cos(aa)*5+Q.ext),sy+Math.sin(aa)*5];};
+  const[hx,hy]=handOf(P);
+  const wt=L.weapon,len=wt==='sword'?17:wt==='stick'?13:wt==='fork'?20:0;
+  if(P.trail&&len){
+    for(let k=1;k<=3;k++){const Q=poseOf(e,e.t-k),[qx,qy]=handOf(Q),a=Q.a*Math.PI/180,ux=f*Math.cos(a),uy=Math.sin(a);
+      trails.push([qx+ux*7,qy+uy*7,qx+ux*len,qy+uy*len,0.45-k*0.1]);}
+  }
+  const a=P.a*Math.PI/180,ux=f*Math.cos(a),uy=Math.sin(a),px=-uy,py=ux;
+  line(sx,sy,hx,hy,C(L.sleeve));line(sx,sy+1,hx,hy+1,C(L.sleeve));
+  if(wt==='sword'){
+    line(hx-ux*4,hy-uy*4,hx+ux,hy+uy,C('#5a3a1a'));
+    rect(hx-ux*5,hy-uy*5,1,1,C('#b8c0c8'));
+    line(hx+ux*2+px*2.5,hy+uy*2+py*2.5,hx+ux*2-px*2.5,hy+uy*2-py*2.5,C('#a8b0b8'));
+    line(hx+ux*3+px,hy+uy*3+py,hx+ux*(len-2)+px,hy+uy*(len-2)+py,C('#8e98a6'));
+    line(hx+ux*3,hy+uy*3,hx+ux*len,hy+uy*len,C('#e8edf2'));
+  }else if(wt==='stick'){
+    line(hx-ux*3,hy-uy*3,hx+ux*len,hy+uy*len,C('#7a5230'));
+    line(hx+ux*len,hy+uy*len,hx+ux*len+px,hy+uy*len+py,C('#7a5230'));
+  }else if(wt==='fork'){
+    line(hx-ux*9,hy-uy*9,hx+ux*len,hy+uy*len,C('#8a6a3a'));
+    const tx=hx+ux*len,ty2=hy+uy*len;
+    line(tx+px*2,ty2+py*2,tx-px*2,ty2-py*2,C('#8a6a3a'));
+    for(const s of[-2,0,2])line(tx+px*s,ty2+py*s,tx+px*s+ux*4,ty2+py*s+uy*4,C('#8a6a3a'));
+  }
+  if(P.rock)rect(hx-1,hy-3,3,3,C('#9a9690'));
+  rect(hx-1,hy-1,2,2,C(L.skin));
+}
+// drawn into the sprite buffer; returns false when the figure blinks out this frame
+function drawChar(e){
+  const isP=e.kind==='player',L=LOOK[isP?'player':e.type],f=e.face,fx=Math.round(e.x),fy=Math.round(e.y-e.z);
+  if(isP&&e.inv>0&&e.st!=='hurt'&&(e.inv>>2)%2)return false;
+  if(e.st==='dead'&&e.t>60&&(e.t>>2)%2)return false;
+  const C=c=>e.flash>0?'#fffaf0':c;
+  if(e.st==='dead'&&e.z===0&&e.t>4){
+    const d=-f,seg=(c0,c1,y,h,col)=>{const a=fx+d*c0,b=fx+d*c1;rect(Math.min(a,b),y,Math.abs(b-a)+1,h,col);};
+    const wc=L.weapon==='sword'?'#d8dee6':L.weapon==='fork'?'#8a6a3a':L.weapon==='stick'?'#7a5230':null;
+    if(wc)line(fx-f*14,fy+1,fx+f*4,fy,wc);
+    seg(-11,-2,fy-3,3,C(L.hoseF||L.pants));seg(-1,6,fy-5,5,C(L.body));seg(7,11,fy-5,5,C(L.skin));
+    if(L.crown)seg(12,12,fy-5,5,GOLD);
+    return true;
+  }
+  const ph=e.moving?Math.floor(e.walkT/7)%4:0,la=[0,1,0,-1][ph],bob=(e.moving&&ph%2===1)?-1:0;
+  // long manuscript legs in hose, pointed shoes
+  const bx=fx-2+la,frx=fx-la;
+  rect(bx,fy-11,2,10,C(L.hoseB||L.pants));rect(frx,fy-11,2,10,C(L.hoseF||L.pants));
+  const shoe=x=>{rect(x+(f>0?0:-1),fy-1,3,1,C(L.boots));rect(f>0?x+3:x-2,fy-1,1,1,C(L.boots));};
+  shoe(bx);shoe(frx);
+  if(L.garter)rect(frx,fy-6,2,1,C(GOLD));
+  const ty=fy-19+bob;
+  if(L.tunic){
+    rect(fx-3,ty,7,12,C(L.body));rect(fx-4,ty+8,9,4,C(L.body));rect(fx-4,ty+11,9,1,C(L.hem));
+    rect(fx-3,ty+5,7,1,C(L.belt));
+  }else{
+    // short fitted doublet (zuparello) with a flared skirt and a low belt
+    rect(fx-3,ty,7,7,C(L.body));rect(fx-4,ty+6,9,2,C(L.body));
+    rect(fx-3,ty+6,7,1,C(L.belt));
+    for(let i=1;i<6;i+=2)rect(f>0?fx+2:fx-2,ty+i,1,1,C(L.trim));
+  }
+  const hy=ty-5;
+  rect(fx-2,hy,5,5,C(L.skin));
+  rect(f>0?fx+1:fx-1,hy+2,1,1,C(INK));
+  if(L.hair){rect(fx-2,hy-1,5,2,C(L.hair));rect(f>0?fx-2:fx+2,hy+1,1,2,C(L.hair));}
+  if(L.beard)rect(fx-1,hy+4,3,1,C(L.hair));
+  if(L.crown||(isP&&game.crowned)){rect(fx-2,hy-2,5,1,GOLD);rect(fx-2,hy-3,1,1,GOLD);rect(fx,hy-3,1,1,GOLD);rect(fx+2,hy-3,1,1,GOLD);}
+  if(e.type==='stick'){rect(fx-2,hy-1,5,2,C(L.cap));rect(f>0?fx-3:fx+3,hy,1,1,C(L.cap));}
+  else if(e.type==='rock'){rect(fx-4,hy,9,1,C('#d8b860'));rect(fx-2,hy-2,5,2,C('#c8a850'));}
+  else if(e.type==='fork'){rect(fx-3,hy-1,7,2,C(L.hood));rect(f>0?fx-3:fx+3,hy-1,1,7,C(L.hood));rect(f>0?fx-2:fx+2,hy,1,5,C(L.hood));rect(fx-3,hy+4,7,1,C(L.hood));}
+  drawWeapon(e,fx,ty,L,C);
+  return true;
+}
+// render a figure flat, then wrap it in a 1px ink line, as a scribe would
+function drawFigure(e){
+  const fx=Math.round(e.x),fy=Math.round(e.y-e.z);
+  trails=[];
+  sctx.setTransform(1,0,0,1,0,0);sctx.clearRect(0,0,SW,SH);
+  sctx.setTransform(1,0,0,1,OX-fx,OY-fy);
+  ctx=sctx;const drew=drawChar(e);ctx=mainCtx;
+  sctx.setTransform(1,0,0,1,0,0);
+  if(!drew)return;
+  octx.globalCompositeOperation='source-over';octx.clearRect(0,0,SW,SH);
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])octx.drawImage(SPR,dx,dy);
+  octx.globalCompositeOperation='source-in';octx.fillStyle=INK;octx.fillRect(0,0,SW,SH);
+  octx.globalCompositeOperation='source-over';
+  ctx.drawImage(OUT,fx-OX,fy-OY);ctx.drawImage(SPR,fx-OX,fy-OY);
+  for(const t of trails){ctx.globalAlpha=Math.max(0.1,t[4]);line(t[0],t[1],t[2],t[3],INK);}
+  ctx.globalAlpha=1;
+  // a red rubric warns of the peasant's wild blow
+  if(e.type==='stick'&&e.st==='attack'&&e.t<=ETYPES.stick.wind&&(e.t>>2)%2===0)textS('VILLANO!',fx,fy-34,RED,1,'center');
+}
+function shadowOf(x,y,z,w){
+  const ww=Math.max(4,Math.round(w*Math.max(0.4,1-z/40))),x0=Math.round(x-ww/2),y0=Math.round(y);
+  ctx.fillStyle='rgba(42,28,16,0.55)';
+  for(let i=0;i<ww;i++){if(i%2===0)ctx.fillRect(x0+i,y0-1,1,1);else if(i<ww-1)ctx.fillRect(x0+i,y0,1,1);}
+}
+function stanceName(p){
+  switch(p.st){case'block':return'POSTA DI FINESTRA';case'attack':return'STRIKING';case'stun':return'DISHONOURED';case'hurt':return'OUCH';case'dead':return'DEPOSED';default:return'POSTA LONGA';}
+}
+function drawHUD(){
+  const p=player;
+  textS(game.crowned?'SER FIORELLO, MASTER':'SER FIORELLO, SCHOLAR',5,5,INK);
+  for(let i=0;i<p.maxhp;i++){
+    rect(5+i*6,12,6,5,INK);rect(6+i*6,13,4,3,'#efe2c0');
+    if(p.hp>=i+1)rect(6+i*6,13,4,3,RED);else if(p.hp>i)rect(6+i*6,13,2,3,RED);
+  }
+  textS('STANCE: '+stanceName(p),5,20,BLUE);
+  if(p.riposte>0&&(game.timer>>3)%2)textS('OPENING: NEXT STRIKE X2',5,27,RED);
+  const w=WAVES[game.wave];
+  textS(w&&w.boss?'THE MASTER':'CHAPTER '+(game.wave+1)+'/3',W-5,5,INK,1,'right');
+  textS('PEASANTS FELLED: '+game.kills,W-5,12,INK,1,'right');
+  const b=game.boss;
+  if(b&&(b.st!=='dead'||b.t<60)){
+    textS('CONTE GABELLA',W/2,5,RED,1,'center');
+    rect(W/2-51,12,102,6,INK);rect(W/2-50,13,100,4,'#efe2c0');rect(W/2-50,13,Math.max(0,100*b.hp/b.maxhp),4,RED);
+  }
+}
+function wash(a){ctx.fillStyle='rgba(236,222,186,'+a+')';ctx.fillRect(0,0,W,H);}
+function band(y,h){
+  ctx.fillStyle='rgba(239,226,191,0.94)';ctx.fillRect(0,y,W,h);
+  rect(0,y,W,1,INK);rect(0,y+2,W,1,RED);rect(0,y+h-1,W,1,INK);rect(0,y+h-3,W,1,RED);
+}
+function render(){
+  ctx.setTransform(1,0,0,1,0,0);
+  const sh=game.shake>0?Math.min(3,game.shake/2):0;
+  const ox=sh?Math.round((rnd()*2-1)*sh):0,oy=sh?Math.round((rnd()*2-1)*sh):0;
+  ctx.setTransform(1,0,0,1,ox,oy);
+  ctx.drawImage(bg,0,0);
+  if(game.state!=='title'&&player){
+    const list=[...ents,player];
+    for(const e of list)shadowOf(e.x,e.y,e.z,e.st==='dead'&&e.z===0?20:12);
+    for(const r of projs)shadowOf(r.x,r.y,r.z,5);
+    const draw=list.map(e=>({y:e.y,e})).concat(projs.map(r=>({y:r.y,r}))).sort((a,b)=>a.y-b.y);
+    for(const o of draw){
+      if(o.e)drawFigure(o.e);
+      else{const r=o.r,x=Math.round(r.x),y=Math.round(r.y-r.z);rect(x-2,y-2,5,5,INK);rect(x-1,y-1,3,3,'#9a9690');rect(x-1,y-1,1,1,'#d0ccc4');}
+    }
+    for(const p of parts)rect(p.x,p.y,p.s,p.s,p.col);
+    for(const p of popups){
+      const w=textW(p.txt,p.sc),x=clamp(p.x,w/2+3,W-w/2-3);
+      ctx.globalAlpha=p.t>p.life-12?(p.life-p.t)/12:1;textS(p.txt,x,Math.round(p.y),p.col,p.sc,'center');ctx.globalAlpha=1;
+    }
+  }
+  ctx.setTransform(1,0,0,1,0,0);
+  if(game.state==='title'){drawTitle();return;}
+  drawHUD();
+  if(game.bannerT>0&&game.banner&&game.state==='play'){
+    const a=Math.min(1,game.bannerT/20,(180-game.bannerT)/12);
+    ctx.globalAlpha=a;band(52,38);
+    textS(game.banner.title,W/2,59,RED,2,'center');
+    textS(game.banner.sub,W/2,77,INK,1,'center');ctx.globalAlpha=1;
+  }
+  if(game.paused){band(70,34);textS('PAUSED',W/2,77,RED,2,'center');textS('P TO RESUME',W/2,92,INK,1,'center');}
+  if(game.state==='gameover'&&game.endT>20){
+    band(46,84);
+    textS('YOU HAVE BEEN DEPOSED',W/2,54,RED,2,'center');
+    textS('THE PEASANTS NEVER READ THE FIOR DI BATTAGLIA.',W/2,74,INK,1,'center');
+    textS('IT TURNS OUT THEY DID NOT NEED TO.',W/2,82,INK,1,'center');
+    textS('PEASANTS FELLED: '+game.kills,W/2,96,BLUE,1,'center');
+    if((game.timer>>4)%2)textS('PRESS ENTER TO TRY AGAIN',W/2,114,RED,1,'center');
+  }
+  if(game.state==='victory'){
+    band(40,92);
+    textS('YOU HAVE EARNED THE CROWN',W/2,48,RED,2,'center');
+    textS('CONTE GABELLA RETREATS TO HIS OTHER CASTLE.',W/2,68,INK,1,'center');
+    textS('PEASANTS FELLED: '+game.kills+'. NOBLES FELLED: 0.',W/2,78,BLUE,1,'center');
+    textS('THE CHRONICLERS CALL IT A GLORIOUS DAY.',W/2,88,INK,1,'center');
+    textS('THE CHRONICLERS ARE ON YOUR PAYROLL.',W/2,96,INK,1,'center');
+    if((game.timer>>4)%2)textS('PRESS ENTER TO PLAY AGAIN',W/2,116,RED,1,'center');
+  }
+}
+function drawTitle(){
+  wash(0.72);
+  // illuminated initial
+  const tw=textW('NIGHTLY CONDUCT',3),total=19+4+tw,x0=Math.round(W/2-total/2);
+  rect(x0,10,19,27,INK);rect(x0+1,11,17,25,GOLD);rect(x0+2,12,15,23,'#a8281e');
+  text('K',x0+4,14,GOLD,4);
+  textS('NIGHTLY CONDUCT',x0+23,22,INK,3);
+  textS('FIOR DI BATTAGLIA EDITION. A SATIRICAL PROOF OF CONCEPT',W/2,44,RED,1,'center');
+  textS('YOU ARE A NOBLE SCHOLAR OF MASTER FIORE, WEARING HIS GOLDEN GARTER.',W/2,58,INK,1,'center');
+  textS('THEY ARE PEASANTS WITH STICKS. HISTORY CALLS THIS CHIVALRY.',W/2,66,INK,1,'center');
+  const L=[['ARROWS / WASD','MOVE'],['J','CUT: FENDENTE, SOTTANO, MEZZANO'],['K','PUNTA (THRUST). LONGEST REACH'],['L','HOLD POSTA DI FINESTRA TO BLOCK'],['TAP L','AS A BLOW FALLS: BEAT IT ASIDE, NEXT STRIKE X2']];
+  L.forEach((r,i)=>{textS(r[0],92,82+i*9,RED,1,'right');textS(r[1],100,82+i*9,INK,1);});
+  if((game.timer>>4)%2)textS('PRESS ENTER TO BEGIN',W/2,140,RED,1,'center');
+  textS('GAMEPAD: A CUT  X THRUST  B BLOCK  START',W/2,160,'#6a5434',1,'center');
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;const STEP=1000/60;
+function frame(now){
+  acc+=Math.min(100,now-last);last=now;
+  while(acc>=STEP){tick();acc-=STEP;}
+  render();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
