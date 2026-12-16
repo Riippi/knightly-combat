@@ -33,13 +33,13 @@ export function assignAttackers(world: World, player: Fighter): void {
 }
 
 /** Whether a peasant standing where he is may start his strike this tick. */
-export function canSwing(f: Fighter, player: Fighter): boolean {
+export function canSwing(f: Fighter, player: Fighter, viewX: number): boolean {
   const strike = FIGHTERS[f.kind].strike;
   if (!strike || !f.engaged || f.cooldown > 0) return false;
   const m = MOVES[strike];
   const dx = Math.abs(player.x - f.x);
   const dy = Math.abs(player.y - f.y);
-  const onScreen = f.x > PEASANT_AI.screenMargin && f.x < SCREEN_W - PEASANT_AI.screenMargin;
+  const onScreen = f.x > viewX + PEASANT_AI.screenMargin && f.x < viewX + SCREEN_W - PEASANT_AI.screenMargin;
   return onScreen && dy <= m.depth - 1 && dx <= m.reach && dx >= PEASANT_AI.minDistance;
 }
 
@@ -48,10 +48,18 @@ export function canSwing(f: Fighter, player: Fighter): boolean {
  * inside the screen: when that spot is beyond the edge and the other side has
  * more room, he takes the other side.
  */
-export function standX(playerX: number, side: -1 | 1, distance: number, margin: number): number {
-  const room = (s: -1 | 1) => (s < 0 ? playerX - margin : SCREEN_W - margin - playerX);
+export function standX(
+  playerX: number,
+  side: -1 | 1,
+  distance: number,
+  margin: number,
+  viewX: number,
+): number {
+  const left = viewX + margin;
+  const right = viewX + SCREEN_W - margin;
+  const room = (s: -1 | 1) => (s < 0 ? playerX - left : right - playerX);
   const take: -1 | 1 = room(side) < distance && room(-side as -1 | 1) > room(side) ? (-side as -1 | 1) : side;
-  return Math.min(SCREEN_W - margin, Math.max(margin, playerX + take * distance));
+  return Math.min(right, Math.max(left, playerX + take * distance));
 }
 
 /** One tick of a peasant who is free to act (not hurt, stunned or down). */
@@ -74,11 +82,11 @@ export function updatePeasant(world: World, f: Fighter, player: Fighter): void {
   const reach = strike ? MOVES[strike].reach : 0;
   const side = f.x < player.x ? -1 : 1;
   const distance = f.engaged ? reach * PEASANT_AI.engagedReach : PEASANT_AI.holdDistance + f.holdBack;
-  const tx = standX(player.x, side, distance, PEASANT_AI.standMargin);
+  const tx = standX(player.x, side, distance, PEASANT_AI.standMargin, world.viewX);
   const ty = player.y + f.laneOffset * (f.engaged ? PEASANT_AI.engagedLane : 1);
   walk(f, tx, ty);
 
-  if (strike && canSwing(f, player)) {
+  if (strike && canSwing(f, player, world.viewX)) {
     f.face = player.x >= f.x ? 1 : -1;
     startAttack(world, f, strike);
   }
@@ -102,12 +110,13 @@ export function updateThrower(world: World, f: Fighter, player: Fighter): void {
   }
   // stand off at his distance, on whichever side keeps him on screen
   const side = f.x < player.x ? -1 : 1;
-  const tx = standX(player.x, side, THROWER_AI.standDistance, THROWER_AI.screenMargin);
+  const tx = standX(player.x, side, THROWER_AI.standDistance, THROWER_AI.screenMargin, world.viewX);
   walk(f, tx, player.y + f.laneOffset * THROWER_AI.laneShare);
 
   const adx = Math.abs(dx);
   const inLane = Math.abs(player.y - f.y) < THROWER_AI.throwDepth;
-  const onScreen = f.x > THROWER_AI.throwEdge && f.x < SCREEN_W - THROWER_AI.throwEdge;
+  const onScreen =
+    f.x > world.viewX + THROWER_AI.throwEdge && f.x < world.viewX + SCREEN_W - THROWER_AI.throwEdge;
   if (f.cooldown <= 0 && inLane && onScreen && adx > THROWER_AI.throwMin && adx < THROWER_AI.throwMax) {
     setState(f, 'throw');
     f.face = dx >= 0 ? 1 : -1;
@@ -164,10 +173,7 @@ export function updateMaster(world: World, f: Fighter, player: Fighter): void {
 
   if (world.tick % MASTER_AI.rethink === 0) f.wantDistance = spread(world, MASTER_AI.distance);
   const side = f.x < player.x ? -1 : 1;
-  const margin = MASTER_AI.screenMargin;
-  let tx = player.x + side * f.wantDistance;
-  if (tx < margin || tx > SCREEN_W - margin) tx = player.x - side * f.wantDistance;
-  walk(f, Math.min(SCREEN_W - margin, Math.max(margin, tx)), player.y);
+  walk(f, standX(player.x, side, f.wantDistance, MASTER_AI.screenMargin, world.viewX), player.y);
 
   if (
     f.cooldown <= 0 &&

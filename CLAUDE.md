@@ -18,6 +18,7 @@ A satirical retro beat 'em up for the browser, built on Fiore de'i Liberi's *Flo
 - The simulation advances in fixed 60 Hz ticks (`step(world, actions)`); `FixedStep` turns frame time into ticks. Never use frame delta inside `src/sim/`.
 - Chance in the simulation comes only from `random(world)` (`src/sim/random.ts`, seeded), never `Math.random`, so a seed and inputs always replay the same fight.
 - Moves, fighters and tuning live as data in `src/data/`. Add or change a move by editing data, not by adding code paths for it.
+- Positions are along the street, not the screen: `world.viewX` is the view's left edge, kept by the simulation. Screen-edge rules (spawns, who may swing, where foes stand) are relative to the view.
 - Times in data are ticks at 60 Hz. Distances are px for 64 px tall figures at 320×180. Values ported from `demo/index.html` are written as the demo's number times `S` (`reach: 30 * S`) so they stay comparable with the handoff.
 - The simulation reports what happened as `SimEvent`s; rendering, popups, shake and audio react to events and never change simulation state. Sounds are data in `src/data/sounds.ts`; `src/audio/cues.ts` picks which one an event makes.
 - Input goes keyboard/gamepad → `ActionLatch` → `Actions` per tick. Presses are latched until a tick reads them.

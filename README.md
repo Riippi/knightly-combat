@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints and press Enter. The build plays the demo's game: three chapters of peasants (sticks, rock throwers, pitchforks) and then Conte Gabella, the crowned master. Same keys as the demo: arrows or WASD, J cut, K thrust, L guard (tap it as the blow falls to remedy it), P pause, M sound on or off. A gamepad works too: A cut, X thrust, B or a bumper guard, Start to begin and pause, Back to mute. While developing, `?wave=4` in the address starts at that wave.
+Open the address Vite prints and press Enter. The build plays the demo's game along one scrolling village street: three fights with peasants (sticks, rock throwers, pitchforks), walking on between them, and Conte Gabella, the crowned master, at his manor gate at the end. Same keys as the demo: arrows or WASD, J cut, K thrust, L guard (tap it as the blow falls to remedy it), P pause, M sound on or off. A gamepad works too: A cut, X thrust, B or a bumper guard, Start to begin and pause, Back to mute. While developing, `?wave=4` in the address starts at that wave.
 
 `npm run verify` runs lint, type check, tests and a production build; CI runs the same on every push. `npm run bot` prints the playthrough bot's report: it plays the whole game over 25 seeds in each of three styles (cutting everything down, Fiore's remedy-then-strike, and standing still, which must lose).
 
@@ -38,7 +38,7 @@ Open `demo/index.html` in a desktop browser and press Enter.
 
 ## Status
 
-Phase 1 (Foundation) is under way: the project setup, the combat core with the scholar's strikes, guard and remedy, the peasant AI with the crowd rule, the playthrough bot, and the demo's waves, enemies and master, its sound and gamepad, the manuscript stage and a deeper ground are done; testing the AI art pipeline comes next. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
+Phase 1 (Foundation) is under way: the project setup, the combat core with the scholar's strikes, guard and remedy, the peasant AI with the crowd rule, the playthrough bot, and the demo's waves, enemies and master, its sound and gamepad, the manuscript stage and a deeper ground are done; testing the AI art pipeline is the last open step. The vertical slice has begun with the scrolling street. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
 
 ## Source
 

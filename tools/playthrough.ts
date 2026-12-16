@@ -1,5 +1,6 @@
 import { FIGHTERS, HITSTOP, PEASANT_AI, THROWER_AI } from '../src/data/fighters';
 import { moveTotal } from '../src/data/moves';
+import { STAGE } from '../src/data/stage';
 import { GROUND_MAX_Y, GROUND_MIN_Y, SCREEN_W } from '../src/sim/constants';
 import type { SimEvent, World } from '../src/sim/types';
 import { startWaves } from '../src/sim/waves';
@@ -45,9 +46,13 @@ export function playthrough(seed: number, style: Style = 'striker', from = 0): R
   let hitsTaken = 0;
   let doubled = 0;
 
+  let lastView = world.viewX;
   while (world.tick < MAX_TICKS && player.state !== 'down' && !world.waves?.won) {
     step(world, decide(world, style));
     const events = drainEvents(world);
+    if (world.viewX < lastView)
+      violations.push(`tick ${world.tick}: view moved back (${lastView} to ${world.viewX})`);
+    lastView = world.viewX;
     for (const e of events) {
       if (e.type === 'remedy') remedies++;
       else if (e.type === 'block') blocks++;
@@ -104,7 +109,10 @@ export function invariants(world: World, events: SimEvent[]): string[] {
   for (const r of world.projectiles) {
     if (![r.x, r.y, r.z, r.vx, r.vy, r.vz].every(Number.isFinite)) out.push(`rock #${r.id} is not finite`);
   }
-  if (player.x < 16 || player.x > SCREEN_W - 16) out.push(`player off screen (x ${player.x})`);
+  const view = world.viewX;
+  if (player.x < view + STAGE.playerMargin || player.x > view + SCREEN_W - STAGE.playerMargin)
+    out.push(`player out of view (x ${player.x}, view ${view})`);
+  if (view < 0 || view > STAGE.length - SCREEN_W) out.push(`view off the street (${view})`);
   const swinging = world.fighters.filter(
     (f) => FIGHTERS[f.kind].ai === 'melee' && f.state === 'attack',
   ).length;

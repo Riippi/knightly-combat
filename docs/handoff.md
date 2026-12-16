@@ -260,6 +260,13 @@ No dates are set yet; each phase ends only when its gate is met.
 - [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game
 - [x] Settle the sprite size: 64 px, tested in the demo
 
+**Vertical slice (started)**
+
+- [x] Chapter 1 on one scrolling street (`src/data/stage.ts`, `src/sim/waves.ts`): five screens long, the view follows the scholar forward only, locks at each fight (`at` in `src/data/waves.ts`) and is freed once the wave is cleared, with ONWARD and a manicule to send him on; Conte Gabella waits at his manor gate at the end. Drawn in three layers: the sky fixed, the far hills and castle in parallax, the street
+- [ ] Pixel-art scholar and the three peasant types, from the art pipeline
+- [ ] The first animal upgrades
+- [ ] Slice playtest
+
 ## Open questions and risks
 
 **Open questions**

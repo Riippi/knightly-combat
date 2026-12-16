@@ -81,6 +81,8 @@ export interface WaveRun {
   clearTicks: number;
   /** Counts spawns, so they alternate left and right across waves. */
   spawns: number;
+  /** Fighting the wave with the view locked, or walking on to the next with the view free. */
+  phase: 'fight' | 'onward';
   /** All waves cleared. */
   won: boolean;
 }
@@ -122,6 +124,7 @@ export type SimEvent =
   | { type: 'spawn'; fighter: number }
   /** A wave begins: show its banner. */
   | { type: 'wave'; index: number }
+  | { type: 'onward' }
   | { type: 'victory' };
 
 export interface World {
@@ -137,4 +140,6 @@ export interface World {
   projectiles: Projectile[];
   /** The village's waves, once started; null in a fight set up by hand (tests). */
   waves: WaveRun | null;
+  /** The left edge of the view along the street, px; 0 in a fight set up by hand. */
+  viewX: number;
 }

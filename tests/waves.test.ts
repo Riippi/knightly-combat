@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIGHTERS, MASTER_AI, PLAYER, ROCK, THROWER_AI } from '../src/data/fighters';
 import { MOVES } from '../src/data/moves';
+import { STAGE } from '../src/data/stage';
 import { WAVE_TIMING, WAVES } from '../src/data/waves';
 import { assignAttackers } from '../src/sim/ai';
 import { receiveBlow, startAttack } from '../src/sim/combat';
@@ -19,6 +20,12 @@ function village(from = 0) {
 }
 
 const foes = (world: World) => world.fighters.filter((f) => f.team === 'foe');
+/** Lets the first wave walk in, then fells it. */
+function clearFirstWave(world: World): void {
+  run(world, WAVE_TIMING.firstSpawn + WAVE_TIMING.spawnGap * 2 + 1);
+  for (const f of foes(world)) fell(f);
+}
+
 const fell = (f: Fighter) => {
   f.hp = 0;
   f.state = 'down';
@@ -56,13 +63,67 @@ describe('the waves', () => {
     expect(foes(world).map((f) => f.kind)).toEqual(WAVES[2]?.spawn);
   });
 
-  it('begin the next wave exactly clearPause ticks after the last foe falls', () => {
+  it('free the view exactly clearPause ticks after the last foe falls, and start no wave', () => {
     const { world } = village();
-    run(world, WAVE_TIMING.firstSpawn + WAVE_TIMING.spawnGap * 2 + 1);
-    for (const f of foes(world)) fell(f);
-    expect(ofType(run(world, WAVE_TIMING.clearPause - 1), 'wave')).toHaveLength(0);
-    expect(ofType(tick(world), 'wave')).toEqual([{ type: 'wave', index: 1 }]);
-    expect(world.waves?.index).toBe(1);
+    clearFirstWave(world);
+    expect(ofType(run(world, WAVE_TIMING.clearPause - 1), 'onward')).toHaveLength(0);
+    const events = tick(world);
+    expect(ofType(events, 'onward')).toHaveLength(1);
+    expect(ofType(events, 'wave')).toHaveLength(0);
+    expect(world.waves?.phase).toBe('onward');
+  });
+
+  it('follow the scholar forward only, keeping him at its follow share', () => {
+    const { world, player } = village();
+    clearFirstWave(world);
+    run(world, WAVE_TIMING.clearPause);
+    player.x = 200;
+    tick(world);
+    expect(world.viewX).toBeCloseTo(200 - SCREEN_W * STAGE.follow);
+    const reached = world.viewX;
+    player.x = reached + 40;
+    tick(world);
+    expect(world.viewX).toBe(reached);
+  });
+
+  it('lock exactly where the next fight is, and begin it there', () => {
+    const { world, player } = village();
+    clearFirstWave(world);
+    run(world, WAVE_TIMING.clearPause);
+    const next = WAVES[1] as (typeof WAVES)[number];
+    let began = false;
+    for (let i = 0; i < 200 && !began; i++) {
+      player.x = world.viewX + SCREEN_W - 20;
+      began = ofType(tick(world), 'wave').length > 0;
+      expect(world.viewX).toBeLessThanOrEqual(next.at);
+    }
+    expect(began).toBe(true);
+    expect(world.viewX).toBe(next.at);
+    expect(world.waves).toMatchObject({ index: 1, phase: 'fight' });
+    run(world, 30);
+    expect(world.viewX).toBe(next.at);
+  });
+
+  it('bring the next fight in from the edges of the view, not of the street', () => {
+    const { world, player } = village(1);
+    expect(world.viewX).toBe(WAVES[1]?.at);
+    expect(player.x).toBe(160 + world.viewX);
+    run(world, WAVE_TIMING.firstSpawn);
+    const [first] = foes(world) as [Fighter];
+    expect(first.x).toBeLessThan(world.viewX);
+    run(world, WAVE_TIMING.spawnGap);
+    const second = foes(world)[1] as Fighter;
+    expect(second.x).toBeGreaterThan(world.viewX + SCREEN_W);
+  });
+
+  it('keep the scholar inside the view, at its exact margin', () => {
+    const { world, player } = village(1);
+    player.x = world.viewX - 50;
+    tick(world);
+    expect(player.x).toBe(world.viewX + STAGE.playerMargin);
+    player.x = world.viewX + SCREEN_W + 50;
+    tick(world);
+    expect(player.x).toBe(world.viewX + SCREEN_W - STAGE.playerMargin);
   });
 
   it('carry the felled off once they have lain carryOff ticks', () => {
@@ -81,7 +142,7 @@ describe('the waves', () => {
     run(won.world, WAVE_TIMING.firstSpawn);
     const [master] = foes(won.world) as [Fighter];
     expect(master.kind).toBe('gabella');
-    expect(master.x).toBeGreaterThan(SCREEN_W);
+    expect(master.x).toBeGreaterThan(won.world.viewX + SCREEN_W);
     expect(master.y).toBe((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
     fell(master);
     expect(ofType(run(won.world, WAVE_TIMING.clearPause), 'victory')).toHaveLength(1);

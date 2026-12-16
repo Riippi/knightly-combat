@@ -3,14 +3,15 @@ import { cueFor } from '../audio/cues';
 import { Sfx } from '../audio/sfx';
 import { FIGHTERS } from '../data/fighters';
 import { MOVES } from '../data/moves';
+import { STAGE } from '../data/stage';
 import { WAVES } from '../data/waves';
 import { ActionLatch } from '../input/actionLatch';
 import { GamepadInput } from '../input/gamepad';
 import { bindKeyboard } from '../input/keyboard';
-import { type Gfx, GOLD, INK, INK_BLUE, RUBRIC, rect } from '../render/draw';
+import { type Gfx, GOLD, HALO, INK, INK_BLUE, RUBRIC, rect } from '../render/draw';
 import { drawFighter, drawShadow, drawTrails } from '../render/figures';
 import { haloText, text, textWidth } from '../render/pixelFont';
-import { drawStage } from '../render/stage';
+import { drawFar, drawFrame, drawSky, drawStreet, FAR_WIDTH } from '../render/stage';
 import { SCREEN_H, SCREEN_W } from '../sim/constants';
 import { FixedStep } from '../sim/fixedStep';
 import { type Fighter, NO_ACTIONS, type SimEvent, type World } from '../sim/types';
@@ -78,16 +79,12 @@ export class StageScene extends Phaser.Scene {
 
   create(): void {
     this.world = this.newWorld();
-    // drawn once and baked into a texture, so its thousands of pixels are not redrawn every frame
-    if (!this.textures.exists('stage')) {
-      const stage = this.make.graphics({}, false);
-      drawStage(stage);
-      stage.generateTexture('stage', SCREEN_W, SCREEN_H);
-      stage.destroy();
-    }
-    this.add.image(0, 0, 'stage').setOrigin(0, 0);
+    // the stage's layers are drawn once and baked into textures, so their pixels are not redrawn every frame
+    this.layer('sky', SCREEN_W, drawSky).setScrollFactor(0);
+    this.layer('far', FAR_WIDTH, drawFar).setScrollFactor(STAGE.farParallax);
+    this.layer('street', STAGE.length, drawStreet);
     this.gfx = this.add.graphics();
-    this.hud = this.add.graphics();
+    this.hud = this.add.graphics().setScrollFactor(0);
     bindKeyboard(this, this.latch, {
       onPause: () => this.togglePause(),
       onStart: () => this.tryBegin(),
@@ -95,6 +92,17 @@ export class StageScene extends Phaser.Scene {
       onAnyKey: () => this.sfx.wake(),
     });
     this.input.on('pointerdown', () => this.sfx.wake());
+  }
+
+  /** Bakes one layer of the stage into a texture and places it. */
+  private layer(key: string, width: number, draw: (g: Gfx) => void): Phaser.GameObjects.Image {
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      draw(g);
+      g.generateTexture(key, width, SCREEN_H);
+      g.destroy();
+    }
+    return this.add.image(0, 0, key).setOrigin(0, 0);
   }
 
   /** Enter, Space or Start: begin from the title, or play again once an end screen has settled. */
@@ -229,7 +237,14 @@ export class StageScene extends Phaser.Scene {
         if (f && FIGHTERS[f.kind].ai === 'master') {
           this.bossId = f.id;
           const says = 'THIS VILLAGE PAYS ITS TAXES TO ME!';
-          this.popups.push({ text: says, x: SCREEN_W - 90, y: f.y - 88, color: RUBRIC, life: 140, age: 0 });
+          this.popups.push({
+            text: says,
+            x: w.viewX + SCREEN_W - 90,
+            y: f.y - 88,
+            color: RUBRIC,
+            life: 140,
+            age: 0,
+          });
         }
         break;
       }
@@ -252,6 +267,7 @@ export class StageScene extends Phaser.Scene {
     const w = this.world;
     g.clear();
     this.hud.clear();
+    this.cameras.main.scrollX = Math.round(w.viewX);
     if (this.mode === 'title') {
       this.drawTitle(this.hud);
       return;
@@ -281,7 +297,7 @@ export class StageScene extends Phaser.Scene {
     for (const pop of this.popups) {
       const alpha = pop.age > pop.life - 12 ? (pop.life - pop.age) / 12 : 1;
       const half = textWidth(pop.text) / 2;
-      const x = Math.min(SCREEN_W - half - 3, Math.max(half + 3, pop.x));
+      const x = Math.min(w.viewX + SCREEN_W - half - 3, Math.max(w.viewX + half + 3, pop.x));
       haloText(g, pop.text, x, Math.round(pop.y), pop.color, 1, 'center', alpha);
     }
 
@@ -297,6 +313,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   private drawHud(g: Gfx): void {
+    drawFrame(g);
     const p = getPlayer(this.world);
     haloText(g, this.crowned ? 'SER FIORELLO, MASTER' : 'SER FIORELLO, SCHOLAR', 5, 5, INK);
     for (let i = 0; i < p.maxHp; i++) {
@@ -325,6 +342,7 @@ export class StageScene extends Phaser.Scene {
       rect(g, x, 13, Math.max(0, Math.round((100 * boss.hp) / boss.maxHp)), 4, RUBRIC);
     }
 
+    if (run?.phase === 'onward' && !run.won && (this.frames >> 4) % 2) onward(g);
     this.drawBanner(g);
     if (this.paused) {
       band(g, 70, 34);
@@ -346,6 +364,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   private drawTitle(g: Gfx): void {
+    drawFrame(g);
     rect(g, 0, 0, SCREEN_W, SCREEN_H, 0xecdeba, 0.72);
     // an illuminated K for Knightly
     const rest = 'NIGHTLY CONDUCT';
@@ -413,6 +432,25 @@ function firstWave(): number {
   if (!import.meta.env.DEV) return 0;
   const n = Number(new URLSearchParams(window.location.search).get('wave'));
   return Number.isInteger(n) && n > 0 ? n - 1 : 0;
+}
+
+/**
+ * ONWARD with a manicule, the pointing hand scribes drew in margins: the view
+ * is free and the street goes on to the right.
+ */
+function onward(g: Gfx): void {
+  const x = SCREEN_W - 48;
+  const y = 64;
+  haloText(g, 'ONWARD', x - 4, y - 1, RUBRIC, 1, 'right');
+  // cuff, hand and the pointing finger, inked
+  rect(g, x, y - 4, 4, 9, INK);
+  rect(g, x + 1, y - 3, 2, 7, GOLD);
+  rect(g, x + 4, y - 3, 9, 8, INK);
+  rect(g, x + 5, y - 2, 7, 6, HALO);
+  rect(g, x + 6, y, 5, 1, INK);
+  rect(g, x + 6, y + 2, 5, 1, INK);
+  rect(g, x + 13, y - 3, 14, 3, INK);
+  rect(g, x + 13, y - 2, 13, 1, HALO);
 }
 
 /** A parchment band ruled in ink and red, for banners and end screens. */

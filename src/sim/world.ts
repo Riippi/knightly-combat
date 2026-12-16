@@ -7,6 +7,7 @@ import {
   TARGET,
   THROWER_AI,
 } from '../data/fighters';
+import { STAGE } from '../data/stage';
 import { assignAttackers, keepApart, updateMaster, updatePeasant, updateThrower } from './ai';
 import { setState, startAttack, updateAttack } from './combat';
 import { AIR_FRICTION, GRAVITY, GROUND_FRICTION, GROUND_MAX_Y, GROUND_MIN_Y, S, SCREEN_W } from './constants';
@@ -25,6 +26,7 @@ export function createWorld(seed = 1): World {
     nextId: 1,
     rng: seed >>> 0,
     projectiles: [],
+    viewX: 0,
     waves: null,
   };
 }
@@ -218,6 +220,8 @@ function physics(world: World, f: Fighter): void {
   }
   if (Math.abs(f.vx) < 0.05) f.vx = 0;
   f.y = Math.min(GROUND_MAX_Y, Math.max(GROUND_MIN_Y, f.y));
-  const margin = f.id === world.playerId ? 16 : -50;
-  f.x = Math.min(SCREEN_W - margin, Math.max(margin, f.x));
+  // the scholar stays inside the view; foes still standing stay near it, the felled lie where they fell
+  if (f.state === 'down' && f.id !== world.playerId) return;
+  const margin = f.id === world.playerId ? STAGE.playerMargin : -STAGE.foeMargin;
+  f.x = Math.min(world.viewX + SCREEN_W - margin, Math.max(world.viewX + margin, f.x));
 }

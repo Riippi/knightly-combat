@@ -107,14 +107,18 @@ export function decide(world: World, style: Style = 'striker'): Actions {
     return { ...NO_ACTIONS, cut: Boolean(next && !first && foes.some((f) => within(p, f, next))) };
   }
 
-  // 2. Pick the foe to fight: one left open by a remedy first, else the nearest in reach of the screen.
+  // 2. Pick the foe to fight: one left open by a remedy first, else the nearest in reach of the view.
+  const view = world.viewX;
   const onScreen = foes
-    .filter((f) => f.x > -REACHABLE_PAST_EDGE && f.x < SCREEN_W + REACHABLE_PAST_EDGE)
+    .filter((f) => f.x > view - REACHABLE_PAST_EDGE && f.x < view + SCREEN_W + REACHABLE_PAST_EDGE)
     .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
   const target = onScreen.find((f) => f.state === 'stun') ?? onScreen[0];
   if (!target) {
+    // nobody to fight: walk on along the street when the view is free, else wait mid-view
     const home = (GROUND_MIN_Y + GROUND_MAX_Y) / 2;
-    return { ...NO_ACTIONS, moveX: towards(p.x, SCREEN_W / 2, 6), moveY: towards(p.y, home, 3) };
+    const onward = world.waves?.phase === 'onward';
+    const moveX = onward ? 1 : towards(p.x, view + SCREEN_W / 2, 6);
+    return { ...NO_ACTIONS, moveX, moveY: towards(p.y, home, 3) };
   }
   const side = target.x >= p.x ? 1 : -1;
   // open: stunned by a remedy, or a thrower, who has no blow to remedy

@@ -55,31 +55,31 @@ describe('a peasant', () => {
   });
 
   it('swings at the edges of his reach and minimum distance, and not beyond them', () => {
-    expect(canSwing(standing(villano.reach).f, standing(villano.reach).player)).toBe(true);
+    expect(canSwing(standing(villano.reach).f, standing(villano.reach).player, 0)).toBe(true);
     const far = standing(villano.reach + 0.01);
-    expect(canSwing(far.f, far.player)).toBe(false);
+    expect(canSwing(far.f, far.player, 0)).toBe(false);
     const near = standing(PEASANT_AI.minDistance);
-    expect(canSwing(near.f, near.player)).toBe(true);
+    expect(canSwing(near.f, near.player, 0)).toBe(true);
     const tooNear = standing(PEASANT_AI.minDistance - 0.01);
-    expect(canSwing(tooNear.f, tooNear.player)).toBe(false);
+    expect(canSwing(tooNear.f, tooNear.player, 0)).toBe(false);
   });
 
   it('swings only when the player is in his lane', () => {
     const inLane = standing(40, villano.depth - 1);
-    expect(canSwing(inLane.f, inLane.player)).toBe(true);
+    expect(canSwing(inLane.f, inLane.player, 0)).toBe(true);
     const outOfLane = standing(40, villano.depth - 0.99);
-    expect(canSwing(outOfLane.f, outOfLane.player)).toBe(false);
+    expect(canSwing(outOfLane.f, outOfLane.player, 0)).toBe(false);
   });
 
   it('does not swing while his cooldown runs, or from beyond the frame', () => {
     const cooling = standing(40);
     cooling.f.cooldown = 1;
-    expect(canSwing(cooling.f, cooling.player)).toBe(false);
+    expect(canSwing(cooling.f, cooling.player, 0)).toBe(false);
     const offScreen = standing(40);
     offScreen.player.x = SCREEN_W + 20;
     offScreen.f.x = SCREEN_W + 60;
     offScreen.f.face = -1;
-    expect(canSwing(offScreen.f, offScreen.player)).toBe(false);
+    expect(canSwing(offScreen.f, offScreen.player, 0)).toBe(false);
   });
 
   it('waits out his cooldown between swings', () => {
@@ -206,17 +206,17 @@ describe('where a foe stands', () => {
   const m = 20;
 
   it('keeps his side while the spot fits on screen, up to the exact margin', () => {
-    expect(standX(120, -1, 100, m)).toBe(20);
-    expect(standX(200, 1, 100, m)).toBe(300);
+    expect(standX(120, -1, 100, m, 0)).toBe(20);
+    expect(standX(200, 1, 100, m, 0)).toBe(300);
   });
 
   it('takes the other side once the spot would fall past the margin', () => {
-    expect(standX(119.5, -1, 100, m)).toBeCloseTo(219.5);
-    expect(standX(200.5, 1, 100, m)).toBeCloseTo(100.5);
+    expect(standX(119.5, -1, 100, m, 0)).toBeCloseTo(219.5);
+    expect(standX(200.5, 1, 100, m, 0)).toBeCloseTo(100.5);
   });
 
   it('stays on the roomier side, at the margin, when neither side fits', () => {
-    expect(standX(160, -1, 150, m)).toBe(20);
-    expect(standX(170, 1, 150, m)).toBe(20);
+    expect(standX(160, -1, 150, m, 0)).toBe(20);
+    expect(standX(170, 1, 150, m, 0)).toBe(20);
   });
 });
