@@ -1,4 +1,6 @@
+import { TARGET } from '../data/fighters';
 import type { Fighter } from '../sim/types';
+import { collapsePose, collapseProgress, type Pt } from './collapse';
 import { type Gfx, GOLD, INK, rect, thick } from './draw';
 import { type WeaponPose, weaponPose } from './pose';
 
@@ -130,8 +132,46 @@ export function drawTrails(g: Gfx, f: Fighter, tick: number): void {
   }
 }
 
+/**
+ * A felled fighter collapses: staggers, drops to his knees, slumps forward
+ * and lies face down. Drawn from a stick skeleton with thick strokes, the
+ * weapon dropped on the ground beside him. In the air he holds the slump.
+ */
+function collapseParts(parts: Part[], look: Look, f: Fighter, fx: number, fy: number): void {
+  const s = collapsePose(f.z > 0 ? TARGET.collapse.slump : f.t);
+  const X = (p: Pt) => fx + f.face * p[0];
+  const Y = (p: Pt) => fy + p[1];
+  const seg = (a: Pt, b: Pt, w: number, c: number) =>
+    parts.push({ k: 'l', x0: X(a), y0: Y(a), x1: X(b), y1: Y(b), w, c });
+  const box = (p: Pt, w: number, h: number, c: number) =>
+    parts.push({ k: 'r', x: Math.round(X(p) - w / 2), y: Math.round(Y(p) - h / 2), w, h, c });
+
+  if (look.weapon && f.z === 0) {
+    const c = look.weapon === 'sword' ? 0xd8dee6 : 0x7a5230;
+    parts.push({ k: 'l', x0: fx - f.face * 12, y0: fy - 1, x1: fx + f.face * 26, y1: fy - 2, w: 2, c });
+  }
+  seg(s.hip, s.kneeBack, 4, look.legBack);
+  seg(s.kneeBack, s.footBack, 4, look.legBack);
+  box(s.footBack, 5, 3, look.shoes);
+  seg(s.hip, s.kneeFront, 4, look.legFront);
+  seg(s.kneeFront, s.footFront, 4, look.legFront);
+  box(s.footFront, 5, 3, look.shoes);
+  if (look.garter) box(s.kneeFront, 4, 2, GOLD);
+  if (look.tunic)
+    seg(s.hip, [(s.kneeFront[0] + s.hip[0]) / 2, (s.kneeFront[1] + s.hip[1]) / 2], 12, look.body);
+  seg(s.hip, s.neck, look.tunic ? 12 : 10, look.body);
+  seg(s.neck, s.hand, 3, look.body);
+  box(s.hand, 3, 3, look.skin);
+  // hair or cap on the crown of the head, which points from the neck to the head
+  const dx = s.head[0] - s.neck[0];
+  const dy = s.head[1] - s.neck[1];
+  const d = Math.hypot(dx, dy) || 1;
+  box(s.head, 7, 7, look.skin);
+  box([s.head[0] + (dx / d) * 3, s.head[1] + (dy / d) * 3], 7, 4, look.head);
+}
+
 export function drawShadow(g: Gfx, f: Fighter): void {
-  const w = f.state === 'down' && f.z === 0 ? 54 : 26;
+  const w = f.state === 'down' && f.z === 0 ? 26 + 28 * collapseProgress(f.t) : 26;
   const ww = Math.max(6, Math.round(w * Math.max(0.4, 1 - f.z / 100)));
   const x0 = Math.round(f.x - ww / 2);
   const y0 = Math.round(f.y);
@@ -157,11 +197,8 @@ export function drawFighter(g: Gfx, f: Fighter, tick: number): void {
   if (f.kind === 'pell') {
     R(-4, fy - 56, 9, 54, look.body);
     R(-8, fy - 4, 17, 4, look.shoes);
-  } else if (f.state === 'down' && f.z === 0) {
-    R(2, fy - 6, 25, 5, look.legFront);
-    R(-16, fy - 11, look.tunic ? 28 : 19, 10, look.body);
-    R(-25, fy - 10, 9, 9, look.skin);
-    R(-28, fy - 11, 4, 11, look.head);
+  } else if (f.state === 'down') {
+    collapseParts(parts, look, f, fx, fy);
   } else {
     const pose = weaponPose(f, tick);
     const walking = f.state === 'walk';

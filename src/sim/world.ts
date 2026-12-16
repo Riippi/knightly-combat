@@ -1,4 +1,4 @@
-import { FIGHTERS, type FighterKind, PLAYER } from '../data/fighters';
+import { FIGHTERS, type FighterKind, PLAYER, TARGET } from '../data/fighters';
 import { MOVES } from '../data/moves';
 import { setState, startAttack, updateAttack } from './combat';
 import { AIR_FRICTION, GRAVITY, GROUND_FRICTION, GROUND_MAX_Y, GROUND_MIN_Y, S, SCREEN_W } from './constants';
@@ -178,6 +178,8 @@ function physics(world: World, f: Fighter): void {
       world.events.push({ type: 'land', fighter: f.id, hard: f.vz < -1.8 * S });
       f.z = 0;
       f.vz = 0;
+      // felled in the air: he lands already slumped and goes straight to lying down
+      if (f.state === 'down') f.t = Math.max(f.t, TARGET.collapse.slump);
     }
   } else {
     f.vx *= GROUND_FRICTION;

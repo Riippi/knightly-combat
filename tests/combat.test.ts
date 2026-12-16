@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HITSTOP, PLAYER } from '../src/data/fighters';
+import { HITSTOP, PLAYER, TARGET } from '../src/data/fighters';
 import { MOVES } from '../src/data/moves';
-import { startAttack } from '../src/sim/combat';
+import { collapsePose } from '../src/render/collapse';
+import { receiveBlow, startAttack } from '../src/sim/combat';
 import { addFighter, createWorld, getPlayer } from '../src/sim/world';
 import { ofType, run, tick } from './helpers';
 
@@ -157,5 +158,48 @@ describe('peasants', () => {
     for (let i = 0; i < 200 && villano.state !== 'down'; i++) tick(world, { cut: i % 8 === 0, moveX: -1 });
     expect(villano.state).toBe('down');
     expect(player.hp).toBe(12);
+  });
+
+  it('collapse where they stand instead of flying back', () => {
+    const { world, villano } = lesson();
+    villano.cooldown = 999;
+    let x = 0;
+    for (let i = 0; i < 200 && villano.state !== 'down'; i++) {
+      tick(world, { cut: i % 8 === 0, moveX: -1 });
+      x = villano.x;
+    }
+    let highest = villano.z;
+    for (let i = 0; i < 60; i++) {
+      tick(world);
+      highest = Math.max(highest, villano.z);
+    }
+    expect(highest).toBe(0);
+    expect(Math.abs(villano.x - x)).toBeLessThan(15);
+    expect(villano.vx).toBe(0);
+  });
+
+  it('land slumped when felled in the air, and lie down from there', () => {
+    const { world, villano } = lesson();
+    villano.hp = 0.5;
+    villano.z = 30;
+    villano.vz = 1;
+    receiveBlow(world, getPlayer(world), villano, MOVES.fendente, false);
+    expect(villano.state).toBe('down');
+    for (let i = 0; i < 120 && villano.z > 0; i++) tick(world);
+    expect(villano.z).toBe(0);
+    expect(villano.t).toBeGreaterThanOrEqual(TARGET.collapse.slump);
+  });
+});
+
+describe('the collapse pose', () => {
+  it('goes from standing to lying, the head always lower than a moment before', () => {
+    let last = collapsePose(0).head[1];
+    expect(last).toBeLessThan(-50);
+    for (let t = 5; t <= TARGET.collapse.lie; t++) {
+      const y = collapsePose(t).head[1];
+      expect(y).toBeGreaterThanOrEqual(last - 0.001);
+      last = y;
+    }
+    expect(collapsePose(TARGET.collapse.lie + 100).head[1]).toBeGreaterThan(-10);
   });
 });

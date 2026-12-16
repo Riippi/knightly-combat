@@ -41,12 +41,14 @@ export const PLAYER = {
   thrust: 'punta' as MoveId,
 } as const;
 
-/** Ticks the hurt target stays hurt, and how a felled target flies. */
+/** Ticks the hurt target stays hurt, and how a felled target collapses. */
 export const TARGET = {
   hurtLight: 18,
   hurtHeavy: 26,
-  downLaunch: 2.6 * S,
-  downKnockback: 1.2 * S,
+  /** A felled fighter staggers a step from the blow (px per tick) and collapses where he stands. */
+  downPush: 0.6 * S,
+  /** Collapse timeline, ticks after the fatal blow: on his knees, slumped forward, lying face down. */
+  collapse: { kneel: 10, slump: 18, lie: 28 },
 } as const;
 
 /** Ticks the whole simulation freezes on impact. */

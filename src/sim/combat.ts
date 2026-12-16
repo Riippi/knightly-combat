@@ -97,15 +97,14 @@ export function receiveBlow(
   if (FIGHTERS[target.kind].anchored) return 'hit';
 
   target.hp = Math.max(0, target.hp - damage);
-  target.vx = dir * knockback;
   if (target.hp <= 0) {
+    // no flying: he staggers a step and collapses where he stands (a launched one falls first)
     setState(target, 'down');
-    target.vz = TARGET.downLaunch;
-    target.z = Math.max(target.z, 0.01);
-    target.vx = dir * (knockback + TARGET.downKnockback);
+    target.vx = dir * TARGET.downPush;
     world.events.push({ type: 'down', fighter: target.id });
     return 'down';
   }
+  target.vx = dir * knockback;
   if (m.launch > 0) {
     target.vz = m.launch;
     target.z = Math.max(target.z, 0.01);
