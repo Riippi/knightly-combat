@@ -34,6 +34,7 @@ The proof of concept is one self-contained HTML file (about 44 KB), `demo/index.
 - A single screen, no scrolling stage
 - No four-animal progression, no saves, no music
 - Balance is untested by humans; an automated bot reached wave 2–3 and beat the boss in isolation with the 26 px version, before the move to 64 px
+- In the Phaser build, the playthrough bot clears a yard of 12 stick peasants without taking a hit by cutting first: one fendente fells a stick peasant (3 damage against 3 health), as in the demo. The stick peasant alone is no threat to good play; the challenge has to come from crowds and the other enemy types
 - Not yet adjusted to 64 px figures: the walkable ground band (y 112–170) is shallower than one figure is tall; waves of 5–6 peasants crowd the 320 px screen and waiting peasants stand off-screen; walking is slower relative to body size
 
 **Source files**
@@ -251,7 +252,8 @@ No dates are set yet; each phase ends only when its gate is met.
 - [x] Set up the project: TypeScript, Vite, Phaser 4, Vitest, Biome, and a `CLAUDE.md` with the architecture rules; GitHub Actions runs lint, type check, tests and build
 - [x] Write the move data format and port the demo's four strikes, block and remedy into it (`src/data/moves.ts`)
 - [x] Build the fixed-step combat simulation with no Phaser imports, plus unit tests (`src/sim/`, `tests/`)
-- [ ] Port the stick peasant's AI (approach, hold back, attack) and the crowd rule; write the playthrough bot and run it in GitHub Actions. For now a peasant only swings when the player stands in reach.
+- [x] Port the stick peasant's AI (approach, hold back, attack) and the crowd rule (`src/sim/ai.ts`); write the playthrough bot and run it in GitHub Actions (`tools/`, checked by `tests/playthrough.test.ts`)
+- [ ] Port the rest of the demo's content: waves with banners, the rock thrower, the pitchfork man, Conte Gabella, sound and mute, gamepad; extend the bot to play through the waves
 - [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity at 320×180 with 64 px figures
 - [ ] Deepen the ground band and fix crowding for 64 px figures (smaller waves or waiting spots on screen)
 - [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game

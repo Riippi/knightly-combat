@@ -8,12 +8,14 @@ A satirical retro beat 'em up for the browser, built on Fiore de'i Liberi's *Flo
 - `npm test`: Vitest, combat logic and data checks (`tests/`)
 - `npm run typecheck`: `tsc --noEmit`
 - `npm run check` / `npm run fix`: Biome lint and format
+- `npm run bot`: the playthrough bot's fight-by-fight report (`tools/`); its checks also run in `npm test`
 - `npm run verify`: all of the above plus a production build; run it before saying work is done
 
 ## Architecture rules
 
 - `src/sim/` is the combat simulation in plain TypeScript. It must never import Phaser or touch the DOM, so it runs headless in tests and in the playthrough bot.
 - The simulation advances in fixed 60 Hz ticks (`step(world, actions)`); `FixedStep` turns frame time into ticks. Never use frame delta inside `src/sim/`.
+- Chance in the simulation comes only from `random(world)` (`src/sim/random.ts`, seeded), never `Math.random`, so a seed and inputs always replay the same fight.
 - Moves, fighters and tuning live as data in `src/data/`. Add or change a move by editing data, not by adding code paths for it.
 - Times in data are ticks at 60 Hz. Distances are px for 64 px tall figures at 320×180. Values ported from `demo/index.html` are written as the demo's number times `S` (`reach: 30 * S`) so they stay comparable with the handoff.
 - The simulation reports what happened as `SimEvent`s; rendering, popups, shake and audio react to events and never change simulation state.
@@ -34,3 +36,5 @@ This project uses Phaser 4, not Phaser 3. Most of the API used here (scenes, Gra
 ## Tests
 
 Combat changes come with tests in `tests/` that drive the simulation tick by tick (`tests/helpers.ts`: `run`, `tick`, `ofType`). Test frame windows at their exact edges (first and last active tick, remedy window open and closed).
+
+The playthrough bot (`tools/bot.ts`, `tools/playthrough.ts`) plays whole fights headless in three styles and checks the simulation's invariants every tick: `striker` and `fiore` must always win, `idle` must always lose. When a change makes it fail, fix the game or, if the change is meant to shift balance, the bot; never loosen the invariants to pass.

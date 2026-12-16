@@ -8,6 +8,7 @@ A satirical retro beat 'em up for the browser. You play a noble scholar of the 1
 | --- | --- |
 | `src/` | The game: Phaser 4, TypeScript, Vite. `sim/` is the combat simulation (no Phaser), `data/` the moves and tuning, `render/` and `scenes/` the drawing, `input/` keyboard to actions. |
 | `tests/` | Vitest tests that drive the simulation tick by tick. |
+| `tools/` | The playthrough bot: plays whole fights headless and checks the simulation's rules on every tick. |
 | `demo/index.html` | The playable proof of concept. One self-contained file, plain Canvas 2D and Web Audio, no build step. Open it in a browser. |
 | `docs/handoff.md` | Project handoff: current state, decisions, source material, game design, art direction, technical plan, roadmap, open questions. |
 | `CLAUDE.md` | Rules for AI coding sessions: architecture, Phaser 4 caveats, content rules. |
@@ -23,7 +24,7 @@ npm run dev
 
 Open the address Vite prints. The current build is a training yard: a pell to cut at and a peasant who swings his colpo di villano when you stand in reach. Same keys as the demo: arrows or WASD, J cut, K thrust, L guard (tap it as the blow falls to remedy it), P pause.
 
-`npm run verify` runs lint, type check, tests and a production build; CI runs the same on every push.
+`npm run verify` runs lint, type check, tests and a production build; CI runs the same on every push. `npm run bot` prints the playthrough bot's report: it fights the yard over 25 seeds in each of three styles (cutting everything down, Fiore's remedy-then-strike, and standing still, which must lose).
 
 ## Playing the demo
 
@@ -37,7 +38,7 @@ Open `demo/index.html` in a desktop browser and press Enter.
 
 ## Status
 
-Phase 1 (Foundation) is under way: the project setup and the combat core with the scholar's strikes, guard and remedy are done; the peasant AI, the playthrough bot and the manuscript stage come next. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
+Phase 1 (Foundation) is under way: the project setup, the combat core with the scholar's strikes, guard and remedy, the peasant AI with the crowd rule and the playthrough bot are done; the waves and the other enemies, the manuscript stage and deeper ground come next. The demo is a reference for feel and tuning numbers, not the code base to extend. See the Roadmap in `docs/handoff.md`.
 
 ## Source
 
