@@ -6,8 +6,9 @@ import { type Gfx, INK, INK_BLUE, RUBRIC, rect } from '../render/draw';
 import { drawFighter, drawShadow, drawTrails } from '../render/figures';
 import { haloText, textWidth } from '../render/pixelFont';
 import { drawStage } from '../render/stage';
-import { SCREEN_W } from '../sim/constants';
+import { GROUND_MAX_Y, GROUND_MIN_Y, SCREEN_W } from '../sim/constants';
 import { FixedStep } from '../sim/fixedStep';
+import { random } from '../sim/random';
 import type { Fighter, SimEvent, World } from '../sim/types';
 import { addFighter, createWorld, drainEvents, getFighter, getPlayer, step } from '../sim/world';
 
@@ -21,8 +22,9 @@ interface Popup {
 }
 
 /**
- * The training yard: the scholar, a pell to cut at, and a peasant who swings
- * his colpo di villano whenever you stand in reach, to practise the remedy.
+ * The training yard: the scholar, a pell to cut at, and three peasants. The
+ * nearest two close in and swing their colpo di villano; the third waits his
+ * turn. A felled peasant is carried off and another walks in from the edge.
  * Simulation in src/sim, drawing in src/render; this scene only connects them.
  */
 export class StageScene extends Phaser.Scene {
@@ -34,8 +36,9 @@ export class StageScene extends Phaser.Scene {
   private shake = 0;
   private popups: Popup[] = [];
   private pellHits = 0;
-  private villanoId = -1;
-  private villanoDownTicks = 0;
+  /** How long each felled peasant has been lying there, by fighter id. */
+  private readonly downTicks = new Map<number, number>();
+  private spawnLeft = true;
 
   constructor() {
     super('stage');
@@ -45,7 +48,9 @@ export class StageScene extends Phaser.Scene {
     this.world = createWorld();
     addFighter(this.world, 'scholar', 110, 140, 1);
     addFighter(this.world, 'pell', 220, 140, -1);
-    this.villanoId = addFighter(this.world, 'stick', 60, 158, 1).id;
+    addFighter(this.world, 'stick', -30, 158, 1);
+    addFighter(this.world, 'stick', SCREEN_W + 30, 124, -1);
+    addFighter(this.world, 'stick', -60, 136, 1);
     drawStage(this.add.graphics());
     this.gfx = this.add.graphics();
     bindKeyboard(this, this.latch, { onPause: () => (this.paused = !this.paused) });
@@ -63,20 +68,20 @@ export class StageScene extends Phaser.Scene {
     this.draw();
   }
 
-  /** Stage rules that are not combat: the felled peasant gets back up for another lesson. */
+  /** Stage rules that are not combat: felled peasants are replaced from alternating edges. */
   private afterTick(): void {
-    const villano = getFighter(this.world, this.villanoId);
-    if (villano?.state === 'down' && villano.z === 0 && ++this.villanoDownTicks > 120) {
-      this.world.fighters = this.world.fighters.filter((f) => f !== villano);
-      const fromLeft = getPlayer(this.world).x > SCREEN_W / 2;
-      this.villanoId = addFighter(
-        this.world,
-        'stick',
-        fromLeft ? 30 : SCREEN_W - 30,
-        150,
-        fromLeft ? 1 : -1,
-      ).id;
-      this.villanoDownTicks = 0;
+    const w = this.world;
+    for (const f of [...w.fighters]) {
+      if (f.kind !== 'stick' || f.state !== 'down' || f.z > 0) continue;
+      const t = (this.downTicks.get(f.id) ?? 0) + 1;
+      this.downTicks.set(f.id, t);
+      if (t <= 120) continue;
+      w.fighters = w.fighters.filter((o) => o !== f);
+      this.downTicks.delete(f.id);
+      const left = this.spawnLeft;
+      this.spawnLeft = !left;
+      const y = GROUND_MIN_Y + 8 + random(w) * (GROUND_MAX_Y - GROUND_MIN_Y - 12);
+      addFighter(w, 'stick', left ? -30 : SCREEN_W + 30, y, left ? 1 : -1);
     }
     for (const p of this.popups) {
       p.age++;

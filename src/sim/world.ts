@@ -1,11 +1,12 @@
-import { FIGHTERS, type FighterKind, PLAYER, TARGET } from '../data/fighters';
-import { MOVES } from '../data/moves';
+import { FIGHTERS, type FighterKind, PEASANT_AI, PLAYER, TARGET } from '../data/fighters';
+import { assignAttackers, keepApart, updatePeasant } from './ai';
 import { setState, startAttack, updateAttack } from './combat';
 import { AIR_FRICTION, GRAVITY, GROUND_FRICTION, GROUND_MAX_Y, GROUND_MIN_Y, S, SCREEN_W } from './constants';
-import type { Actions, Facing, Fighter, FighterState, SimEvent, World } from './types';
+import { random, spread } from './random';
+import type { Actions, Facing, Fighter, SimEvent, World } from './types';
 
-export function createWorld(): World {
-  return { tick: 0, hitstop: 0, fighters: [], playerId: -1, events: [], nextId: 1 };
+export function createWorld(seed = 1): World {
+  return { tick: 0, hitstop: 0, fighters: [], playerId: -1, events: [], nextId: 1, rng: seed >>> 0 };
 }
 
 export function addFighter(world: World, kind: FighterKind, x: number, y: number, face: Facing = 1): Fighter {
@@ -34,7 +35,15 @@ export function addFighter(world: World, kind: FighterKind, x: number, y: number
     flashTicks: 0,
     walkTicks: 0,
     cooldown: 0,
+    engaged: false,
+    laneOffset: 0,
+    holdBack: 0,
   };
+  if (def.ai) {
+    f.cooldown = spread(world, PEASANT_AI.firstCooldown);
+    f.laneOffset = (random(world) - 0.5) * PEASANT_AI.laneSpread;
+    f.holdBack = random(world) * PEASANT_AI.holdSpread;
+  }
   world.fighters.push(f);
   if (kind === 'scholar' && world.playerId < 0) world.playerId = f.id;
   return f;
@@ -74,9 +83,11 @@ export function step(world: World, actions: Actions): void {
   }
   const player = getPlayer(world);
   updatePlayer(world, player, actions);
+  assignAttackers(world, player);
   for (const f of world.fighters) {
-    if (f !== player) updateOther(world, f);
+    if (f !== player) updateOther(world, f, player);
   }
+  keepApart(world);
   for (const f of world.fighters) physics(world, f);
 }
 
@@ -131,12 +142,8 @@ function updatePlayer(world: World, p: Fighter, a: Actions): void {
   }
 }
 
-/**
- * Fighters other than the player. Peasant AI arrives with the stick peasant
- * port; for now a peasant only drills: it turns to the player and swings its
- * strike whenever the player stands in reach.
- */
-function updateOther(world: World, f: Fighter): void {
+/** Fighters other than the player: their states run out, and AI fighters think. */
+function updateOther(world: World, f: Fighter, player: Fighter): void {
   switch (f.state) {
     case 'down':
       return;
@@ -144,24 +151,10 @@ function updateOther(world: World, f: Fighter): void {
     case 'stun':
       if (f.t >= f.stateTicks) setState(f, 'idle');
       return;
-    case 'attack':
-      updateAttack(world, f);
-      // updateAttack may have ended the attack
-      if ((f.state as FighterState) === 'idle') f.cooldown = 60;
-      return;
     default:
       break;
   }
-  const strike = FIGHTERS[f.kind].strike;
-  if (!strike) return;
-  const p = getPlayer(world);
-  if (p.state === 'down') return;
-  const dx = p.x - f.x;
-  if (Math.abs(dx) > 2) f.face = dx > 0 ? 1 : -1;
-  const m = MOVES[strike];
-  if (f.cooldown <= 0 && Math.abs(dx) <= m.reach && Math.abs(p.y - f.y) < m.depth) {
-    startAttack(world, f, strike);
-  }
+  if (FIGHTERS[f.kind].ai === 'melee') updatePeasant(world, f, player);
 }
 
 function physics(world: World, f: Fighter): void {

@@ -38,7 +38,14 @@ export interface Fighter {
   invulnTicks: number;
   flashTicks: number;
   walkTicks: number;
+  /** Ticks before an AI fighter may swing again. */
   cooldown: number;
+  /** AI: one of the nearest few allowed to close in and swing (the crowd rule). */
+  engaged: boolean;
+  /** AI: this fighter's own offset up or down the ground from the player's lane. */
+  laneOffset: number;
+  /** AI: how much farther than the others this one waits while not engaged. */
+  holdBack: number;
 }
 
 /** One tick of player intent, already mapped from keyboard or gamepad. */
@@ -80,4 +87,6 @@ export interface World {
   playerId: number;
   events: SimEvent[];
   nextId: number;
+  /** Seeded random state: the same seed and inputs always play out the same. */
+  rng: number;
 }
