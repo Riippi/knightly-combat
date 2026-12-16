@@ -19,7 +19,7 @@ A satirical retro beat 'em up for the browser, built on Fiore de'i Liberi's *Flo
 - Chance in the simulation comes only from `random(world)` (`src/sim/random.ts`, seeded), never `Math.random`, so a seed and inputs always replay the same fight.
 - Moves, fighters and tuning live as data in `src/data/`. Add or change a move by editing data, not by adding code paths for it.
 - Times in data are ticks at 60 Hz. Distances are px for 64 px tall figures at 320×180. Values ported from `demo/index.html` are written as the demo's number times `S` (`reach: 30 * S`) so they stay comparable with the handoff.
-- The simulation reports what happened as `SimEvent`s; rendering, popups, shake and audio react to events and never change simulation state.
+- The simulation reports what happened as `SimEvent`s; rendering, popups, shake and audio react to events and never change simulation state. Sounds are data in `src/data/sounds.ts`; `src/audio/cues.ts` picks which one an event makes.
 - Input goes keyboard/gamepad → `ActionLatch` → `Actions` per tick. Presses are latched until a tick reads them.
 - `src/render/` draws on whole pixels only (`rect`, `thick`), no smoothing, using the palette in `src/render/draw.ts`.
 - `demo/index.html` is a reference for feel and tuning numbers, not code to copy or extend.

@@ -254,7 +254,7 @@ No dates are set yet; each phase ends only when its gate is met.
 - [x] Build the fixed-step combat simulation with no Phaser imports, plus unit tests (`src/sim/`, `tests/`)
 - [x] Port the stick peasant's AI (approach, hold back, attack) and the crowd rule (`src/sim/ai.ts`); write the playthrough bot and run it in GitHub Actions (`tools/`, checked by `tests/playthrough.test.ts`)
 - [x] Port the demo's waves with banners, the rock thrower, the pitchfork man and Conte Gabella, with the title and end screens; the bot plays through all waves (`src/data/waves.ts`, `src/sim/waves.ts`)
-- [ ] Port sound and mute, and gamepad input
+- [x] Port sound and mute, and gamepad input: the demo's synthesized sounds as data (`src/data/sounds.ts`), played on simulation events (`src/audio/`); mute is remembered between visits
 - [ ] Rebuild the parchment stage and ink outlines in Phaser to reach demo parity at 320×180 with 64 px figures
 - [ ] Deepen the ground band and fix crowding for 64 px figures (smaller waves or waiting spots on screen)
 - [ ] Test the AI art pipeline on one move: the scholar's idle and a fendente, through the cleanup script, in the game

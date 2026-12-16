@@ -23,11 +23,16 @@ export interface KeyboardHooks {
   onPause?: () => void;
   /** Enter or Space: begin, or play again. */
   onStart?: () => void;
+  /** M: sound on or off. */
+  onMute?: () => void;
+  /** Any key: browsers allow sound only after one. */
+  onAnyKey?: () => void;
 }
 
 /** Feeds browser key events into the latch. Uses `code`, so the layout works on any keyboard language. */
 export function bindKeyboard(scene: Scene, latch: ActionLatch, hooks: KeyboardHooks = {}): void {
   const down = (e: KeyboardEvent) => {
+    hooks.onAnyKey?.();
     const b = KEYS[e.code];
     if (b) {
       e.preventDefault();
@@ -37,13 +42,15 @@ export function bindKeyboard(scene: Scene, latch: ActionLatch, hooks: KeyboardHo
     } else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !e.repeat) {
       e.preventDefault();
       hooks.onStart?.();
+    } else if (e.code === 'KeyM' && !e.repeat) {
+      hooks.onMute?.();
     }
   };
   const up = (e: KeyboardEvent) => {
     const b = KEYS[e.code];
     if (b) latch.release(b);
   };
-  const blur = () => latch.releaseAll();
+  const blur = () => latch.releaseAll('keys');
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
   window.addEventListener('blur', blur);

@@ -1,8 +1,11 @@
 import * as Phaser from 'phaser';
+import { cueFor } from '../audio/cues';
+import { Sfx } from '../audio/sfx';
 import { FIGHTERS } from '../data/fighters';
 import { MOVES } from '../data/moves';
 import { WAVES } from '../data/waves';
 import { ActionLatch } from '../input/actionLatch';
+import { GamepadInput } from '../input/gamepad';
 import { bindKeyboard } from '../input/keyboard';
 import { type Gfx, GOLD, INK, INK_BLUE, RUBRIC, rect } from '../render/draw';
 import { drawFighter, drawShadow, drawTrails } from '../render/figures';
@@ -50,6 +53,8 @@ export class StageScene extends Phaser.Scene {
   private world!: World;
   private readonly clock = new FixedStep();
   private readonly latch = new ActionLatch();
+  private readonly pad = new GamepadInput();
+  private readonly sfx = new Sfx();
   /** The fight, which shakes on heavy blows; the HUD and screens sit still on their own layer. */
   private gfx!: Gfx;
   private hud!: Gfx;
@@ -77,12 +82,38 @@ export class StageScene extends Phaser.Scene {
     this.gfx = this.add.graphics();
     this.hud = this.add.graphics();
     bindKeyboard(this, this.latch, {
-      onPause: () => {
-        if (this.mode === 'play') this.paused = !this.paused;
-      },
+      onPause: () => this.togglePause(),
+      onStart: () => this.tryBegin(),
+      onMute: () => this.sfx.toggleMute(),
+      onAnyKey: () => this.sfx.wake(),
+    });
+    this.input.on('pointerdown', () => this.sfx.wake());
+  }
+
+  /** Enter, Space or Start: begin from the title, or play again once an end screen has settled. */
+  private tryBegin(): boolean {
+    const ended = this.mode === 'defeat' || this.mode === 'victory';
+    if (this.mode !== 'title' && !(ended && this.endTicks > 40)) return false;
+    this.begin();
+    return true;
+  }
+
+  private togglePause(): void {
+    if (this.mode === 'play') this.paused = !this.paused;
+  }
+
+  /** Start begins or pauses; A (cut) also begins from the menus, as in the demo. */
+  private pollPad(): void {
+    this.pad.poll(this.latch, {
       onStart: () => {
-        const ended = this.mode === 'defeat' || this.mode === 'victory';
-        if (this.mode === 'title' || (ended && this.endTicks > 40)) this.begin();
+        this.sfx.wake();
+        if (!this.tryBegin()) this.togglePause();
+      },
+      onMute: () => this.sfx.toggleMute(),
+      onCut: () => {
+        this.sfx.wake();
+        // the A that begins the game is not also the first cut
+        if (this.mode !== 'play' && this.tryBegin()) this.latch.sample();
       },
     });
   }
@@ -109,6 +140,7 @@ export class StageScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    this.pollPad();
     const ticks = this.clock.advance(delta);
     for (let i = 0; i < ticks; i++) {
       this.frames++;
@@ -144,6 +176,8 @@ export class StageScene extends Phaser.Scene {
 
   private onEvent(e: SimEvent): void {
     const w = this.world;
+    const cue = cueFor(e, w);
+    if (cue) this.sfx.play(cue);
     switch (e.type) {
       case 'strike': {
         const f = getFighter(w, e.fighter);
@@ -273,6 +307,7 @@ export class StageScene extends Phaser.Scene {
     const where = wave?.boss ? 'THE MASTER' : `CHAPTER ${(run?.index ?? 0) + 1}/${chapters}`;
     haloText(g, where, SCREEN_W - 5, 5, INK, 1, 'right');
     haloText(g, `PEASANTS FELLED: ${this.felled}`, SCREEN_W - 5, 12, INK, 1, 'right');
+    if (this.sfx.muted) haloText(g, 'SOUND OFF (M)', SCREEN_W - 5, 172, 0x6a5434, 1, 'right');
 
     const boss = getFighter(this.world, this.bossId);
     if (boss && (boss.state !== 'down' || boss.t < 60)) {
@@ -332,12 +367,14 @@ export class StageScene extends Phaser.Scene {
       ['K', 'PUNTA (THRUST). LONGEST REACH'],
       ['L', 'HOLD POSTA DI FINESTRA TO BLOCK'],
       ['TAP L', 'AS A BLOW FALLS: REMEDY IT, NEXT STRIKE X2'],
+      ['M', this.sfx.muted ? 'SOUND IS OFF. M TURNS IT ON' : 'SOUND ON OR OFF'],
     ];
     lines.forEach(([key, what], i) => {
       haloText(g, key, 92, 82 + i * 9, RUBRIC, 1, 'right');
       haloText(g, what, 100, 82 + i * 9, INK);
     });
     if ((this.frames >> 4) % 2) haloText(g, 'PRESS ENTER TO BEGIN', mid, 140, RUBRIC, 1, 'center');
+    haloText(g, 'GAMEPAD: A CUT  X THRUST  B GUARD  START  BACK MUTES', mid, 160, 0x6a5434, 1, 'center');
   }
 
   private drawDefeat(g: Gfx): void {
