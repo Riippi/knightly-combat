@@ -21,7 +21,7 @@ Open `demo/index.html` in a desktop browser and press Enter.
 
 ## Status
 
-The demo is a reference for feel and tuning numbers, not the code base to extend. The real project starts clean in TypeScript with Phaser 3 and Vite; see the Technical plan and Roadmap in `docs/handoff.md`.
+The demo is a reference for feel and tuning numbers, not the code base to extend. The real project starts clean in TypeScript with Phaser 4 and Vite; see the Technical plan and Roadmap in `docs/handoff.md`.
 
 ## Source
 

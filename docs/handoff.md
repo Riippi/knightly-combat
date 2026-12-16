@@ -43,6 +43,7 @@ The proof of concept is one self-contained HTML file (about 35 KB) with plain Ca
 | Area | Decision | Why |
 | --- | --- | --- |
 | Platform | Browser game for desktop, keyboard and gamepad | Easy to share; can be wrapped with Electron or Tauri later for Steam |
+| Engine | Phaser 4 with TypeScript and Vite | Plain code that AI tools handle well; current Phaser version with a faster renderer |
 | Genre | Side-scrolling beat 'em up on a depth plane | Fits crowds of peasants and sword reach |
 | Source | Fiore de'i Liberi only; no German or later sources | Coherence; the treatise is complete enough for a whole game |
 | Tone | Satire carried by text and situation, mechanics played straight | Nobles with swords against peasants with sticks is the historical joke |
@@ -170,19 +171,21 @@ Budget about 50–80 frames per character per weapon. Draw weapons on a separate
 
 ## Technical plan
 
-Start a clean TypeScript project on Phaser 3 with Vite; port the demo's design and tuning numbers, not its code.
+Start a clean TypeScript project on Phaser 4 with Vite; port the demo's design and tuning numbers, not its code.
 
 **Stack**
 
 | Part | Choice | Reason |
 | --- | --- | --- |
 | Language | TypeScript | Familiar from day-to-day web work; types help with move data |
-| Engine | Phaser 3 | Sprite animation, input, scenes, cameras, audio, pixel-art settings (`pixelArt`, `roundPixels`) built in |
+| Engine | Phaser 4 | Sprite animation, input, scenes, cameras, audio, pixel-art settings (`pixelArt`, `roundPixels`) built in; the current version (stable since April 2026) with a faster WebGL renderer |
 | Build | Vite | Fast dev server, simple static build |
 | Art | Aseprite | Sprite sheets plus JSON frame tags that Phaser reads |
 | Levels | Tiled, or a simple JSON format | Stage layout and spawn triggers |
 | Tests | Vitest for combat logic; headless playthrough bot as in the demo | Catch regressions in frame data and AI |
 | Hosting | itch.io for public builds; desktop wrapper (Tauri or Electron) later | Easy sharing, Steam option open |
+
+**Why Phaser 4 rather than Phaser 3:** Phaser 4 is the current, maintained version, and the parts this game needs (scenes, sprites, animation, input, cameras, tweens) keep the Phaser 3 API, so most Phaser 3 tutorials still apply. What changed is mostly advanced rendering: custom pipelines were replaced, and masks and effects became filters. The project is built mostly with AI help, and AI models have seen far more Phaser 3 code, so expect them to write Phaser 3 habits now and then; check effects, masks and shaders against the Phaser 4 docs.
 
 Godot with web export stays a fallback if a visual editor becomes more important than staying in the web stack.
 
@@ -228,7 +231,7 @@ No dates are set yet; each phase ends only when its gate is met.
 
 **First steps (Foundation)**
 
-- [ ] Create the repository: TypeScript, Vite, Phaser 3, Vitest, lint and format
+- [ ] Create the repository: TypeScript, Vite, Phaser 4, Vitest, lint and format
 - [ ] Write the move data format and port the demo's four strikes, block and remedy into it
 - [ ] Build the fixed-step combat simulation with no Phaser imports, plus unit tests
 - [ ] Port the stick peasant and the crowd rule; run the playthrough bot in CI
@@ -245,7 +248,7 @@ No dates are set yet; each phase ends only when its gate is met.
 - [ ] How literal should techniques be: exact plays from the book, or simplified moves named after them?
 - [ ] Local two-player co-op: in scope, and does a second scholar fit the satire?
 - [ ] Who draws the pixel art, and is there a HEMA club to film reference with?
-- [ ] Phaser 3 or Godot: confirm after a one-week spike
+- [ ] Phaser 4 or Godot: confirm after a one-week spike
 - [ ] Commercial release or free project? This decides how carefully image rights must be cleared
 
 **Risks**
@@ -264,4 +267,4 @@ No dates are set yet; each phase ends only when its gate is met.
 - [Fiore de'i Liberi on Wiktenauer](https://wiktenauer.com/wiki/Fiore_de%27i_Liberi): biography, the manuscript concordance with scans and translations
 - [Knightly Conduct demo](https://claude.ai/artifact/NENYTRKsWRjgD6VHYsEJ8W): the playable proof of concept
 - Genre references: Golden Axe, Knights of the Round and King of Dragons for sword brawler feel
-- Tools: Phaser 3, Vite, Aseprite, Tiled, jsfxr or Bfxr, BeepBox or Furnace
+- Tools: Phaser 4, Vite, Aseprite, Tiled, jsfxr or Bfxr, BeepBox or Furnace
