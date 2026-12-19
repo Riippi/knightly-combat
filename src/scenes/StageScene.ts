@@ -390,7 +390,7 @@ export class StageScene extends Phaser.Scene {
     const lines: [string, string][] = [
       ['ARROWS / WASD', 'MOVE'],
       ['J', 'CUT: FENDENTE, SOTTANO, MEZZANO'],
-      ['K', 'PUNTA (THRUST). LONGEST REACH'],
+      ['K', 'PUNTA (THRUST). LONGEST REACH, ONE MAN'],
       ['L', 'HOLD POSTA DI FINESTRA TO BLOCK'],
       ['TAP L', 'AS A BLOW FALLS: REMEDY IT, NEXT STRIKE X2'],
       ['M', this.sfx.muted ? 'SOUND IS OFF. M TURNS IT ON' : 'SOUND ON OR OFF'],

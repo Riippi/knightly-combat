@@ -85,6 +85,44 @@ describe("the player's strikes", () => {
   });
 });
 
+describe('how many a strike lands on', () => {
+  /** The scholar with two pells in line before him, the far one added first. */
+  function line() {
+    const world = createWorld();
+    const player = addFighter(world, 'scholar', 100, 140, 1);
+    const far = addFighter(world, 'pell', 165, 140, -1);
+    const near = addFighter(world, 'pell', 140, 140, -1);
+    return { world, player, near, far };
+  }
+  const targets = (events: ReturnType<typeof run>) => ofType(events, 'hit').map((e) => e.target);
+  const whole = (id: 'fendente' | 'sottano' | 'mezzano' | 'punta') => {
+    const m = MOVES[id];
+    return m.windup + m.active + m.recovery + 20; // and the hitstop
+  };
+
+  it('drives a punta into the nearest foe only, through all its active ticks', () => {
+    const { world, player, near } = line();
+    startAttack(world, player, 'punta');
+    expect(targets(run(world, whole('punta')))).toEqual([near.id]);
+  });
+
+  it('reaches the far foe with a punta once the near one is down', () => {
+    const { world, player, near, far } = line();
+    near.state = 'down';
+    startAttack(world, player, 'punta');
+    expect(targets(run(world, whole('punta')))).toEqual([far.id]);
+  });
+
+  it.each(['fendente', 'sottano', 'mezzano'] as const)(
+    'sweeps a %s through everyone in reach, nearest first',
+    (id) => {
+      const { world, player, near, far } = line();
+      startAttack(world, player, id);
+      expect(targets(run(world, whole(id)))).toEqual([near.id, far.id]);
+    },
+  );
+});
+
 describe('guard and remedy', () => {
   const landsOn = MOVES.colpoDiVillano.windup + 1; // the tick the peasant's blow first lands
 

@@ -37,6 +37,8 @@ export interface MoveDef {
   /** Heavy blows hold the hitstop longer and keep the target hurt longer. */
   readonly heavy: boolean;
   readonly thrust: boolean;
+  /** How many fighters one strike can land on, nearest first. A cut sweeps through all; a point goes into one man. */
+  readonly maxTargets: number;
   /** The move a repeated cut chains into once this move's active ticks end. */
   readonly next: MoveId | null;
   /** Ticks the attacker is stunned when the defender applies the remedy to this blow. */
@@ -60,6 +62,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.6 * S,
     heavy: false,
     thrust: false,
+    maxTargets: Infinity,
     next: 'sottano',
     remedyStun: 75,
     arc: [-140, 45],
@@ -78,6 +81,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.6 * S,
     heavy: false,
     thrust: false,
+    maxTargets: Infinity,
     next: 'mezzano',
     remedyStun: 75,
     arc: [75, -110],
@@ -96,6 +100,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.6 * S,
     heavy: true,
     thrust: false,
+    maxTargets: Infinity,
     next: null,
     remedyStun: 75,
     arc: [-175, 10],
@@ -114,6 +119,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.6 * S,
     heavy: false,
     thrust: true,
+    maxTargets: 1,
     next: null,
     remedyStun: 75,
     arc: [-6, -2],
@@ -133,6 +139,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0,
     heavy: false,
     thrust: false,
+    maxTargets: Infinity,
     next: null,
     remedyStun: 95,
     arc: [-165, 45],
@@ -152,6 +159,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0,
     heavy: false,
     thrust: true,
+    maxTargets: 1,
     next: null,
     remedyStun: 75,
     arc: [-10, -6],
@@ -171,6 +179,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.5 * S,
     heavy: false,
     thrust: false,
+    maxTargets: Infinity,
     next: null,
     remedyStun: 60,
     arc: [-140, 45],
@@ -189,6 +198,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.5 * S,
     heavy: false,
     thrust: false,
+    maxTargets: Infinity,
     next: null,
     remedyStun: 60,
     arc: [-175, 10],
@@ -207,6 +217,7 @@ export const MOVES: Readonly<Record<MoveId, MoveDef>> = {
     lunge: 0.5 * S,
     heavy: false,
     thrust: true,
+    maxTargets: 1,
     next: null,
     remedyStun: 60,
     arc: [-6, -2],

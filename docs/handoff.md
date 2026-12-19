@@ -94,6 +94,7 @@ The game teaches Fiore's art by making each enemy a lesson and each master a tes
 
 - Four attack inputs map to Fiore's four strike families; guards are stances the player switches between, each opening different follow-ups
 - Wide play (zogho largo) at sword distance, close play (zogho stretto) in the clinch: disarms, throws, pommel strikes
+- Cuts sweep through everyone in reach; a thrust lands on the nearest foe only (`maxTargets` in `src/data/moves.ts`). If crowds prove too easy in playtests, limit the fendente and sottano to two first
 - Defence: hold a guard to block, time it to apply the remedy; a remedy opens the attacker to a punishing strike
 - In guard he is planted but can turn to cover his other side; a guard covers only the front. Slow steps in guard are a candidate for an animal upgrade
 - Every technique is defined as data (frames, reach, lanes, damage, what it counters), so the move list can grow from the treatise without new code

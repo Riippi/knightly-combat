@@ -33,16 +33,20 @@ export function updateAttack(world: World, f: Fighter): void {
   if (f.t === m.windup + 1) world.events.push({ type: 'swing', fighter: f.id, move: m.id });
   if (isActive(m, f.t)) {
     f.x += f.face * m.lunge;
-    for (const target of world.fighters) {
-      if (target.team === f.team || target.state === 'down' || a.struck.has(target.id)) continue;
-      const dx = (target.x - f.x) * f.face;
-      const dy = Math.abs(target.y - f.y);
-      if (dy <= m.depth && dx >= -HIT_BEHIND && dx <= m.reach && target.z < MAX_HIT_HEIGHT) {
-        a.struck.add(target.id);
-        receiveBlow(world, f, target, m, a.doubled);
-        // a remedy stops the attack where it is
-        if (f.state !== 'attack') return;
-      }
+    const inReach = world.fighters
+      .filter((target) => {
+        if (target.team === f.team || target.state === 'down' || a.struck.has(target.id)) return false;
+        const dx = (target.x - f.x) * f.face;
+        const dy = Math.abs(target.y - f.y);
+        return dy <= m.depth && dx >= -HIT_BEHIND && dx <= m.reach && target.z < MAX_HIT_HEIGHT;
+      })
+      .sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x));
+    for (const target of inReach) {
+      if (a.struck.size >= m.maxTargets) break;
+      a.struck.add(target.id);
+      receiveBlow(world, f, target, m, a.doubled);
+      // a remedy stops the attack where it is
+      if (f.state !== 'attack') return;
     }
   }
   if (f.t >= m.windup + m.active && f.buffer === 'cut' && m.next) {
