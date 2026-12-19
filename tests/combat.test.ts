@@ -140,6 +140,65 @@ describe('guard and remedy', () => {
     expect(villano.state).toBe('down');
   });
 
+  it('turns in guard without taking a step', () => {
+    const { world, player } = lesson();
+    tick(world, { guardHeld: true });
+    run(world, 10, { guardHeld: true, moveX: 1, moveY: 1 });
+    expect(player).toMatchObject({ state: 'guard', face: 1, x: 140, y: 140 });
+  });
+
+  it('turns on the very tick the guard is taken', () => {
+    const { world, player } = lesson();
+    tick(world, { guardPressed: true, guardHeld: true, moveX: 1 });
+    expect(player).toMatchObject({ state: 'guard', face: 1, x: 140 });
+  });
+
+  it('blocks on the new side when he turns on the tick the blow lands, but does not remedy', () => {
+    const { world, player, villano } = lesson();
+    player.face = 1; // his back to the peasant
+    startAttack(world, villano, 'colpoDiVillano');
+    const events = [
+      ...tick(world, { guardPressed: true, guardHeld: true }),
+      ...run(world, landsOn - 2, { guardHeld: true }),
+    ];
+    expect([...ofType(events, 'hit'), ...ofType(events, 'block')]).toHaveLength(0);
+    const landing = tick(world, { guardHeld: true, moveX: -1 });
+    expect(ofType(landing, 'block')).toHaveLength(1);
+    expect(ofType(landing, 'remedy')).toHaveLength(0);
+    expect(player.hp).toBe(12);
+  });
+
+  it('is struck when the turn comes a tick too late', () => {
+    const { world, player, villano } = lesson();
+    player.face = 1;
+    startAttack(world, villano, 'colpoDiVillano');
+    const events = run(world, landsOn, { guardHeld: true });
+    expect(ofType(events, 'hit')).toHaveLength(1);
+    expect(player.hp).toBeLessThan(12);
+  });
+
+  it('still remedies after a turn while the window from the tap is open', () => {
+    const { world, player, villano } = lesson();
+    player.face = 1;
+    startAttack(world, villano, 'colpoDiVillano');
+    run(world, landsOn - 3);
+    const events = [
+      ...tick(world, { guardPressed: true, guardHeld: true }),
+      ...run(world, 5, { guardHeld: true, moveX: -1 }),
+    ];
+    expect(ofType(events, 'remedy')).toHaveLength(1);
+  });
+
+  it('leaves his back open to the side he turned from', () => {
+    const { world, player, villano } = lesson();
+    tick(world, { guardHeld: true });
+    startAttack(world, villano, 'colpoDiVillano');
+    const events = run(world, landsOn, { guardHeld: true, moveX: 1 });
+    expect(ofType(events, 'block')).toHaveLength(0);
+    expect(ofType(events, 'hit')).toHaveLength(1);
+    expect(player.hp).toBeLessThan(12);
+  });
+
   it('does not guard against a blow from behind', () => {
     const { world, player, villano } = lesson();
     player.face = 1; // turned away from the peasant

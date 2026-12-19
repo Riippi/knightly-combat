@@ -141,7 +141,9 @@ function updatePlayer(world: World, p: Fighter, a: Actions): void {
       if (p.t >= p.stateTicks) setState(p, 'idle');
       return;
     case 'guard':
+      // planted, but he may turn to cover his other side; a turn opens no new remedy window
       if (!a.guardHeld) setState(p, 'idle');
+      else if (a.moveX) p.face = a.moveX;
       return;
     case 'attack':
       updateAttack(world, p);
@@ -152,6 +154,7 @@ function updatePlayer(world: World, p: Fighter, a: Actions): void {
 
   if (a.guardHeld || a.guardPressed) {
     setState(p, 'guard');
+    if (a.moveX) p.face = a.moveX;
     if (a.guardPressed) p.remedyTicks = PLAYER.remedyWindow;
     return;
   }
