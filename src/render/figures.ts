@@ -3,11 +3,13 @@ import type { Fighter } from '../sim/types';
 import { collapsePose, collapseProgress, type Pt } from './collapse';
 import { type Gfx, GOLD, INK, rect, thick } from './draw';
 import { type WeaponPose, weaponPose } from './pose';
+import { drawScholar, scholarHand } from './scholar';
 
 /**
- * Placeholder figures, 64 px tall, built from flat parts and wrapped in a 1 px
- * ink line. They stand in until the pixel-art sprite sheets exist; the
- * proportions follow docs/handoff.md (small head, long legs, short doublet).
+ * The scholar's foes: placeholder figures, 64 px tall, built from flat parts
+ * and wrapped in a 1 px ink line. They stand in until the pixel-art sprite
+ * sheets exist; the proportions follow docs/handoff.md (small head, long legs,
+ * short doublet). The scholar himself is drawn in scholar.ts.
  */
 
 interface Look {
@@ -28,19 +30,7 @@ interface Look {
 
 const plain = { hat: 'hair', crown: false, beard: false } as const;
 
-const LOOKS: Record<Fighter['kind'], Look> = {
-  scholar: {
-    skin: 0xefc8a0,
-    body: 0x5f7fa8,
-    legBack: 0xe2d6b8,
-    legFront: 0xa8383a,
-    shoes: INK,
-    head: 0x6a4020,
-    weapon: 'sword',
-    garter: true,
-    tunic: false,
-    ...plain,
-  },
+const LOOKS: Record<Exclude<Fighter['kind'], 'scholar'>, Look> = {
   stick: {
     skin: 0xd8a878,
     body: 0xa0804e,
@@ -196,14 +186,14 @@ function weaponParts(parts: Part[], look: Look, hx: number, hy: number, p: Weapo
 
 /** Swing trails: the blade's line on the last three ticks. */
 export function drawTrails(g: Gfx, f: Fighter, tick: number): void {
-  const look = LOOKS[f.kind];
-  if (!look.weapon || !weaponPose(f, tick).trail) return;
-  const len = look.weapon === 'sword' ? 42 : look.weapon === 'fork' ? 40 : 32;
+  const weapon = f.kind === 'scholar' ? 'sword' : LOOKS[f.kind].weapon;
+  if (!weapon || !weaponPose(f, tick).trail) return;
+  const len = weapon === 'sword' ? 42 : weapon === 'fork' ? 40 : 32;
   const fx = Math.round(f.x);
   const fy = Math.round(f.y - f.z);
   for (let k = 1; k <= 3; k++) {
     const q = weaponPose(f, tick, k);
-    const [hx, hy] = handAt(q, fx + f.face, fy - 48, f.face);
+    const [hx, hy] = f.kind === 'scholar' ? scholarHand(f, tick, k) : handAt(q, fx + f.face, fy - 48, f.face);
     const a = (q.angle * Math.PI) / 180;
     const ux = f.face * Math.cos(a);
     const uy = Math.sin(a);
@@ -262,8 +252,11 @@ export function drawShadow(g: Gfx, f: Fighter): void {
 }
 
 export function drawFighter(g: Gfx, f: Fighter, tick: number): void {
-  // the player blinks while invulnerable after a hit
-  if (f.kind === 'scholar' && f.invulnTicks > 0 && f.state !== 'hurt' && (f.invulnTicks >> 2) % 2) return;
+  if (f.kind === 'scholar') {
+    // the player blinks while invulnerable after a hit
+    if (f.invulnTicks === 0 || f.state === 'hurt' || (f.invulnTicks >> 2) % 2 === 0) drawScholar(g, f, tick);
+    return;
+  }
   const look = LOOKS[f.kind];
   const fx = Math.round(f.x);
   const fy = Math.round(f.y - f.z);

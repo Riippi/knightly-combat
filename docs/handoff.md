@@ -156,6 +156,7 @@ The screen should look like a page of the Flower of Battle come to life, without
 - Gold crown and garter are the brightest pixels on screen and mark rank
 - Noble steel is silver, peasant weapons plain wood (the Morgan convention)
 - Peasants wear knee-length tunics, hoods, caps, straw hats
+- The scholar, Ser Fiorello: long dark hair and beard, blue quilted jacket with a brown belt, red and slate hose, gold garter tied below the near knee, brown gauntlets and ankle boots, scabbard at the hip. Drawn in code in `src/render/scholar.ts` from the owner's reference image: a posed skeleton painted part by part, both hands on the sword. Use the same look when generating sprites
 
 **Stages**
 
@@ -265,7 +266,8 @@ No dates are set yet; each phase ends only when its gate is met.
 **Vertical slice (started)**
 
 - [x] Chapter 1 on one scrolling street (`src/data/stage.ts`, `src/sim/waves.ts`): five screens long, the view follows the scholar forward only, locks at each fight (`at` in `src/data/waves.ts`) and is freed once the wave is cleared, with ONWARD and a manicule to send him on; Conte Gabella waits at his manor gate at the end. Drawn in three layers: the sky fixed, the far hills and castle in parallax, the street
-- [ ] Pixel-art scholar and the three peasant types, from the art pipeline
+- [x] The scholar redrawn in code after the reference image (hair, beard, quilted jacket, gauntlets, garter, scabbard)
+- [ ] Pixel-art sheets for the scholar and the three peasant types, from the art pipeline
 - [ ] The first animal upgrades
 - [ ] Slice playtest
 
